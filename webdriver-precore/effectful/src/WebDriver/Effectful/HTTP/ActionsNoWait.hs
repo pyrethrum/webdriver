@@ -67,7 +67,6 @@ locActions =
 -- -- | Locate an element and run the given element action on it, signalling any failure via 'Error'.
 -- locActionWithOpts :: forall es r. (WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => LocateOpts -> Locator -> Eff es r
 -- locActionWithOpts action loc = do
-
 --   ethRslt <- CNW.runLocElmAction elmActions (fmap Right . action) loc
 --   either throwError pure ethRslt
 --   where
