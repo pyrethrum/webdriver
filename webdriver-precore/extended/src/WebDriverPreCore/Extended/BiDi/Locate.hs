@@ -225,7 +225,7 @@ biDiLocateSingleton prms loc = do
             else pure $ Right nodes
         )
           >>= bindRight
-            \filtered -> case filtered of
+            \case
               [] -> pure $ Left elementNotFoundError
               (x : xs) ->
                 case singletonCardinality of
