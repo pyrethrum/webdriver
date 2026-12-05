@@ -67,7 +67,7 @@ data LocateException
       { description :: Text,
         locator :: Locator
       }
-  | InvalidLocator InvalidLocator
+  | InvalidLocator {description :: Text, locator :: Locator} 
   | DriverException {
       driverException :: WebDriverException,
       locator :: Locator
@@ -315,14 +315,6 @@ instance ToJSON CaseSensitivity
 instance FromJSON CaseSensitivity
 
 data Protocol = HTTP | BiDi deriving (Show, Eq)
-
-data InvalidLocator = MkInvalidLocator {loc :: Locator, description :: Text} deriving (Show, Eq, Ord, Generic)
-
-instance ToJSON InvalidLocator
-
-instance FromJSON InvalidLocator
-
-instance Exception InvalidLocator
 
 -- ###################################### HTTP types #####################################
 

@@ -18,8 +18,19 @@ import WebDriverPreCore.Extended.Common.Locatable (Locatable (..))
 import WebDriverPreCore.Extended.Common.Locate (LocateException, Locator)
 
 data ActionException
-  = LocateException LocateException
-  | ElmException WebDriverException
+  = AmbiguousLocator
+      { description :: Text,
+        locator :: Locator
+      }
+  | ElementNotFound
+      { description :: Text,
+        locator :: Locator
+      }
+  | InvalidLocator InvalidLocator
+  | DriverException
+      { driverException :: WebDriverException,
+        locator :: Locator
+      }
   | UnknownException SomeException
   deriving (Show)
 
