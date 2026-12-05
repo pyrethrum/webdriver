@@ -135,14 +135,14 @@ locateAll actions opts = runHttpAction actions opts Nothing httpLocateAll
 -- | Locate a unique or first-matching element rooted at a given element.
 locateFromElement :: forall m rootLoc. (Monad m, Locatable rootLoc ElementId) => LocateActions m -> LocateOpts -> rootLoc -> Locator -> m (Either LocateException ElementId)
 locateFromElement actions opts rootIdOrLocator l =
-  applyLocate (locate actions opts) rootIdOrLocator
+  applyLocate opts.mkDefaultLoc (locate actions opts) rootIdOrLocator
     >>= bindRight
       \rootId -> mkSingleton l <$> runHttpAction actions opts (Just $ Document rootId) httpLocateSingleton l
 
 -- | Locate all matching elements rooted at a given element.
 locateAllFromElement :: forall m rootLoc. (Monad m, Locatable rootLoc ElementId) => LocateActions m -> LocateOpts -> rootLoc -> Locator -> m (Either LocateException [ElementId])
 locateAllFromElement actions opts rootIdOrLocator l =
-  applyLocate (locate actions opts) rootIdOrLocator
+  applyLocate opts.mkDefaultLoc (locate actions opts) rootIdOrLocator
     >>= bindRight
       \rootId -> runHttpAction actions opts (Just $ Document rootId) httpLocateAll l
 

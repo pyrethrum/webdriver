@@ -3,6 +3,7 @@
 module WebDriverPreCore.Utils.Utils
   ( txt,
     bindRight,
+    bindRight',
     enumerate,
     logRethrow,
     logSupress,
@@ -31,8 +32,19 @@ throwLeft throw = either throw pure
 ioThrow :: (Exception l, MonadIO m) => Either l r -> m r
 ioThrow = throwLeft throwIO
 
+bindRight' ::
+  (Monad m) =>
+  -- | map left
+  (e' -> e) ->
+  -- | bind right action
+  (a -> m (Either e b)) ->
+  -- | input either value
+  (Either e' a) ->
+  m (Either e b)
+bindRight' f = either (pure . Left . f)
+
 bindRight :: (Monad m) => (a -> m (Either e b)) -> (Either e a) -> m (Either e b)
-bindRight = either (pure . Left)
+bindRight = bindRight' id
 
 -- | Logs exceptions thrown in a thread and rethrows synchronous exceptions
 logRethrow ::

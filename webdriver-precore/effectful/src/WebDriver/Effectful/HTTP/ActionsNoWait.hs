@@ -78,17 +78,20 @@ locActions =
 --           trace = logDebug . txt
 --         }
 
-elmActions :: (Reader LocateOpts :> es, WebDriver :> es, Logger :> es, Show t ) => CNW.ElmActionHandles (Eff es) ElementId r t
-elmActions =
+elmActions :: (Reader LocateOpts :> es, WebDriver :> es, Logger :> es, Show t ) => LocateOpts -> CNW.ElmActionHandles (Eff es) ElementId t
+elmActions MkLocateOpts {mkDefaultLoc} = 
   CNW.MKElmActionHandles
     { locate,
+      mkDefaultLoc,
       catch,
       trace = logDebug . txt
     }
 
+
 locAction :: forall es r loc. (Locatable loc ElementId, Error ActionException :> es, Reader LocateOpts :> es, WebDriver :> es, Logger :> es) => (ElementId -> Eff es r) -> loc -> Eff es r
 locAction action loc = do
-  ethRslt <- CNW.runLocElmAction elmActions (fmap Right . action) loc
+  opts <- ask
+  ethRslt <- CNW.runLocElmAction (elmActions opts) (fmap Right . action) loc
   either throwError pure ethRslt
 
 -- | Locate an element, returning it or the locate error.

@@ -11,10 +11,11 @@ module WebDriverPreCore.Extended.Common.NoWait
 where
 
 import Control.Exception (Exception, SomeException)
+import Data.Text (Text)
 import GHC.Stack (HasCallStack)
 import WebDriverPreCore.Error (WebDriverException)
-import WebDriverPreCore.Extended.Common.Locate (LocateException, Locator)
 import WebDriverPreCore.Extended.Common.Locatable (Locatable (..))
+import WebDriverPreCore.Extended.Common.Locate (LocateException, Locator)
 
 data ActionException
   = LocateException LocateException
@@ -22,14 +23,15 @@ data ActionException
   | UnknownException SomeException
   deriving (Show)
 
-data ElmActionHandles m elm r t = MKElmActionHandles
+data ElmActionHandles m elm t = MKElmActionHandles
   { locate :: Locator -> m (Either LocateException elm),
+    mkDefaultLoc :: Text -> Locator,
     catch :: forall a e. (HasCallStack, Exception e) => m a -> (e -> m a) -> m a,
     trace :: t -> m ()
   }
 
-runLocElmAction :: forall m elm r t loc. (Monad m, Locatable loc elm) => ElmActionHandles m elm r t -> (elm -> m (Either ActionException r)) -> loc -> m (Either ActionException r)
-runLocElmAction MKElmActionHandles {catch, locate} action loc =
+runLocElmAction :: forall m elm r t loc. (Monad m, Locatable loc elm) => ElmActionHandles m elm t -> (elm -> m (Either ActionException r)) -> loc -> m (Either ActionException r)
+runLocElmAction ah@MKElmActionHandles {catch} action loc =
   catch
-    (applyLocate locate loc >>= either (pure . Left . LocateException) action)
+    (applyLocate ah.mkDefaultLoc ah.locate loc >>= either (pure . Left . LocateException) action)
     (pure . Left . UnknownException)
