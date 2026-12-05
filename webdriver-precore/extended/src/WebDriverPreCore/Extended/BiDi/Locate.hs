@@ -94,10 +94,7 @@ data WDBiDITrace
       { loc :: Locator,
         reducedLoc :: CompoundLocator BiDiLoc
       }
-  | PrepareFailed
-      { loc :: Locator,
-        error :: LI.InvalidLocator
-      }
+  | PrepareFailed LocateException
   | LeafLocate
       { selector :: BiDiP.Locator,
         cardinality :: LeafCardinality,
@@ -171,8 +168,8 @@ runBiDiAction actions@MkLocateActions {catch} opts context mRootId locateAction 
   case LI.transformBiDi p.defaultLoc loc of
     -- log failure if the transformation failed
     Left err -> do
-      trace (PrepareFailed loc err)
-      pure $ Left (InvalidLocator err)
+      trace (PrepareFailed err)
+      pure $ Left err
     -- run the locator if the transformation succeeded
     Right compoundLoc -> do
       trace (Prepared loc compoundLoc)
