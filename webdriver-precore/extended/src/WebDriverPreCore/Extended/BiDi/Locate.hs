@@ -37,7 +37,6 @@ import WebDriverPreCore.Extended.Common.Locate
     addLocToException,
     displayedFunctionDeclaration,
     filterDisplayed,
-    filterDisplayedForSingleton,
     roleLabelText,
     runLoc,
     shouldRunDisplayedCheck,
@@ -217,19 +216,23 @@ biDiLocateSingleton prms loc = do
           }
   locateElmsBiDi prms baseOpts loc
     >>= bindRight
-      \nodes -> do
-        filtered <-
-          if shouldRunDisplayedCheck jsRecheckDisplayed (singletonCardinality == Unique)
-            then filterDisplayedForSingleton (jsFilterDisplayed prms) nodes
-            else pure nodes
-        case filtered of
-          [] -> pure $ Left elementNotFoundError
-          (x : xs) ->
-            case singletonCardinality of
-              Unique
-                | not (P.null xs) -> pure $ Left (AmbiguousLocator' ("Multiple elements found matching locator: " <> txt (x : xs)))
-                | otherwise -> pure $ Right x
-              First -> pure $ Right x
+      \nodes ->
+        ( if shouldRunDisplayedCheck jsRecheckDisplayed (singletonCardinality == Unique)
+            then case nodes of
+              [] -> pure $ Right []
+              [_] -> pure $ Right nodes
+              _ -> jsFilterDisplayed prms nodes
+            else pure $ Right nodes
+        )
+          >>= bindRight
+            \filtered -> case filtered of
+              [] -> pure $ Left elementNotFoundError
+              (x : xs) ->
+                case singletonCardinality of
+                  Unique
+                    | not (P.null xs) -> pure $ Left (AmbiguousLocator' ("Multiple elements found matching locator: " <> txt (x : xs)))
+                    | otherwise -> pure $ Right x
+                  First -> pure $ Right x
 
 -- | Locate all matching nodes.
 biDiLocateAll ::
@@ -247,13 +250,12 @@ biDiLocateAll prms loc = do
             serializationOptions = Nothing,
             startNodes
           }
-  elms <- locateElmsBiDi prms baseOpts loc
-  case elms of
-    Left e -> pure $ Left e
-    Right nodes ->
-      if shouldRunDisplayedCheck jsRecheckDisplayed False
-        then Right <$> jsFilterDisplayed prms nodes
-        else pure $ Right nodes
+  locateElmsBiDi prms baseOpts loc
+    >>= bindRight
+      \nodes ->
+        if shouldRunDisplayedCheck jsRecheckDisplayed False
+          then jsFilterDisplayed prms nodes
+          else pure $ Right nodes
 
 -- | Locate all matching nodes for a compound locator, with no cardinality filtering.
 locateElmsBiDi ::
@@ -448,15 +450,15 @@ jsFilterDisplayed ::
   (Monad m) =>
   LocParams m ->
   [BiDiP.NodeRemoteValue] ->
-  m [BiDiP.NodeRemoteValue]
-jsFilterDisplayed MkLocParams {context, trace, scriptCallFunction} nodes = do
-  filtered <- filterDisplayed runScript nodes
-  trace $
-    JSDisplayedCheck
-      { beforeCheck = nodes,
-        afterCheck = filtered
-      }
-  pure filtered
+  m (Either PreLocateException [BiDiP.NodeRemoteValue])
+jsFilterDisplayed MkLocParams {context, catch, trace, scriptCallFunction} nodes =
+  catch
+    ( do
+        filtered <- filterDisplayed runScript nodes
+        trace $ JSDisplayedCheck {beforeCheck = nodes, afterCheck = filtered}
+        pure $ Right filtered
+    )
+    (pure . Left . DriverException')
   where
     runScript :: [BiDiP.NodeRemoteValue] -> m [Bool]
     runScript nodes' =
