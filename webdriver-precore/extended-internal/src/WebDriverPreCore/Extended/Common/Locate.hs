@@ -24,7 +24,8 @@ module WebDriverPreCore.Extended.Common.Locate (
     CaseSensitivity(..),
     RoleLocator(..),
 
-    -- * Locate helpers (moved from Common.Locate)
+    -- * Locate helpers 
+    PartialLocateException,
     DisplayedCheck(..),
     SingletonCardinality(..),
     PreLocateException(..),
@@ -61,7 +62,6 @@ import WebDriverPreCore.Error (WebDriverException)
 data PreLocateException
   = AmbiguousLocator' Text
   | ElementNotFound' Text
-  | InvalidLocator' InvalidLocator
   | DriverException' WebDriverException
   deriving (Show, Eq)
 
@@ -81,11 +81,12 @@ data LocateException
     }
   deriving (Show, Eq)
 
+type PartialLocateException =  Locator -> LocateException
+
 addLocToException :: Locator -> PreLocateException -> LocateException
 addLocToException loc = \case
   AmbiguousLocator' desc -> AmbiguousLocator desc loc
   ElementNotFound' desc -> ElementNotFound desc loc
-  InvalidLocator' e -> InvalidLocator e
   DriverException' e -> DriverException e loc
 
 instance Exception LocateException
