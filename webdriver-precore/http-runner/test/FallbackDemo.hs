@@ -20,7 +20,7 @@ import WebDriverPreCore.HTTP.Protocol
     loosenCommand,
     voidCommand,
   )
-import WebDriverPreCore.Common.Protocol (Session)
+import WebDriverPreCore.Common.Protocol (Session (..))
 import WebDriverPreCore.Types.BaseTypes (SubPath (..))
 import Prelude hiding (log)
 

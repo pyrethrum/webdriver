@@ -12,7 +12,7 @@ where
 
 import Control.Exception (Exception)
 import Control.Monad (filterM, foldM, join)
-import Data.Bifunctor (first)
+import Data.Bifunctor (bimap)
 import Data.List qualified as LST
 import Data.List.NonEmpty (NonEmpty (..), nonEmpty, toList)
 import Data.Text
@@ -43,7 +43,7 @@ import WebDriverPreCore.Extended.Common.Locate
     shouldRunDisplayedCheck,
   )
 import WebDriverPreCore.Extended.Common.Locate qualified as LI
-import WebDriverPreCore.Utils.Utils (txt)
+import WebDriverPreCore.Utils.Utils (bindRight, txt)
 import Prelude as P hiding (log)
 
 -- TODO
@@ -178,9 +178,10 @@ runBiDiAction actions@MkLocateActions {catch} opts context mRootId locateAction 
     Right compoundLoc -> do
       trace (Prepared loc compoundLoc)
       catch
-        (catch
-          (bimap (addLocToException loc) id <$> locateAction p compoundLoc)
-          (pure . Left . addLocToException loc . DriverException'))
+        ( catch
+            (bimap (addLocToException loc) id <$> locateAction p compoundLoc)
+            (pure . Left . addLocToException loc . DriverException')
+        )
         (pure . Left . addLocToException loc . DriverException')
 
 -- | Set the start node (root element) used by the locate.
@@ -214,19 +215,21 @@ biDiLocateSingleton prms loc = do
             serializationOptions = Nothing,
             startNodes
           }
-  allNodes <- locateElmsBiDi prms baseOpts loc
-  filtered <-
-    if shouldRunDisplayedCheck jsRecheckDisplayed (singletonCardinality == Unique)
-      then filterDisplayedForSingleton (jsFilterDisplayed prms) allNodes
-      else pure allNodes
-  case filtered of
-    [] -> pure $ Left elementNotFoundError
-    (x : xs) ->
-      case singletonCardinality of
-        Unique
-          | not (P.null xs) -> pure $ Left (AmbiguousLocator' ("Multiple elements found matching locator: " <> txt (x : xs)))
-          | otherwise -> pure $ Right x
-        First -> pure $ Right x
+  locateElmsBiDi prms baseOpts loc
+    >>= bindRight
+      \nodes -> do
+        filtered <-
+          if shouldRunDisplayedCheck jsRecheckDisplayed (singletonCardinality == Unique)
+            then filterDisplayedForSingleton (jsFilterDisplayed prms) nodes
+            else pure nodes
+        case filtered of
+          [] -> pure $ Left elementNotFoundError
+          (x : xs) ->
+            case singletonCardinality of
+              Unique
+                | not (P.null xs) -> pure $ Left (AmbiguousLocator' ("Multiple elements found matching locator: " <> txt (x : xs)))
+                | otherwise -> pure $ Right x
+              First -> pure $ Right x
 
 -- | Locate all matching nodes.
 biDiLocateAll ::
@@ -245,9 +248,12 @@ biDiLocateAll prms loc = do
             startNodes
           }
   elms <- locateElmsBiDi prms baseOpts loc
-  if shouldRunDisplayedCheck jsRecheckDisplayed False
-    then Right <$> jsFilterDisplayed prms elms
-    else pure $ Right elms
+  case elms of
+    Left e -> pure $ Left e
+    Right nodes ->
+      if shouldRunDisplayedCheck jsRecheckDisplayed False
+        then Right <$> jsFilterDisplayed prms nodes
+        else pure $ Right nodes
 
 -- | Locate all matching nodes for a compound locator, with no cardinality filtering.
 locateElmsBiDi ::
