@@ -27,7 +27,7 @@ import Data.Text qualified as T
 import GHC.Generics (Generic)
 import GHC.Stack (HasCallStack)
 import WebDriverPreCore.Extended.Common.Locatable (Locatable (..), ShadowLocatable (..), ShadowLocatableParam (..))
-import WebDriverPreCore.Extended.Common.Locate (CompoundLocator, DisplayedCheck (..), HttpLoc (..), LeafCardinality (..), LocateException (..), Locator, PreLocateException (..), RoleLocator (..), SingletonCardinality (..), addLocToException, displayedJS, filterDisplayed, filterDisplayedForSingleton, shouldRunDisplayedCheck, xPathRelativePrefix)
+import WebDriverPreCore.Extended.Common.Locate (CompoundLocator, DisplayedCheck (..), HttpLoc (..), LeafCardinality (..), LocateException (..), Locator, PartialLocateException, RoleLocator (..), SingletonCardinality (..), addLocToException, displayedJS, filterDisplayed, filterDisplayedForSingleton, shouldRunDisplayedCheck, xPathRelativePrefix)
 import WebDriverPreCore.Extended.Common.Locate qualified as LI
 import WebDriverPreCore.HTTP.Protocol as HTTPP (ElementId, Script (..), Selector (..), ShadowRootElementId, WebDriverException)
 import WebDriverPreCore.Utils.Utils (bindRight, txt)
@@ -195,7 +195,7 @@ runHttpAction ::
   LocateOpts ->
   -- | root element
   Maybe Root ->
-  (LocParams m -> CompoundLocator HttpLoc -> m (Either PreLocateException [ElementId])) ->
+  (LocParams m -> CompoundLocator HttpLoc -> m (Either PartialLocateException [ElementId])) ->
   Locator ->
   m (Either LocateException [ElementId])
 runHttpAction actions@MkLocateActions {catch} opts mRootId locateAction loc = do
@@ -211,8 +211,8 @@ runHttpAction actions@MkLocateActions {catch} opts mRootId locateAction loc = do
       catch
         (catch
           (bimap (addLocToException loc) id <$> locateAction p compoundLoc)
-          (pure . Left . addLocToException loc . DriverException'))
-        (pure . Left . addLocToException loc . DriverException')
+          (pure . Left . addLocToException loc . DriverException))
+        (pure . Left . addLocToException loc . DriverException)
 
 setBaseElement :: Maybe Root -> LocParams m -> LocParams m
 setBaseElement mRootId act@MkLocParams {..} =
@@ -348,7 +348,7 @@ httpLocateSingleton ::
   (Monad m) =>
   LocParams m ->
   CompoundLocator HttpLoc ->
-  m (Either PreLocateException [ElementId])
+  m (Either PartialLocateException [ElementId])
 httpLocateSingleton prms loc = do
   case loc of
     LI.LeafC ll -> do
@@ -370,13 +370,13 @@ httpLocateSingleton prms loc = do
                 [x] -> pure $ Right [x]
                 (x : xs) ->
                   if isUnique
-                    then pure $ Left (AmbiguousLocator' ("Multiple elements found matching locator: " <> txt (x : xs)))
+                    then pure $ Left (AmbiguousLocator ("Multiple elements found matching locator: " <> txt (x : xs)))
                     else pure $ Right [x]
             else pure $ Left elementNotFoundError
         [x] -> pure $ Right [x]
         elms@(x : _xs) ->
           if isUnique
-            then pure $ Left (AmbiguousLocator' ("Multiple elements found matching locator: " <> txt elms))
+            then pure $ Left (AmbiguousLocator ("Multiple elements found matching locator: " <> txt elms))
             else pure $ Right [x]
     _ ->
       Right <$> locateElmsUnchecked prms FindAll secondPassOnInitial loc
@@ -398,15 +398,15 @@ httpLocateSingleton prms loc = do
         wantRecheck =
           shouldRunDisplayedCheck prms.jsRecheckDisplayed (prms.singletonCardinality == Unique)
 
-elementNotFoundError :: PreLocateException
-elementNotFoundError = ElementNotFound' "No element found matching locator."
+elementNotFoundError :: PartialLocateException
+elementNotFoundError = ElementNotFound "No element found matching locator."
 
 httpLocateAll ::
   forall m.
   (Monad m) =>
   LocParams m ->
   CompoundLocator HttpLoc ->
-  m (Either PreLocateException [ElementId])
+  m (Either PartialLocateException [ElementId])
 httpLocateAll prms loc = do
   let secondPassOnInitial = case prms.extendedRoleLocation of
         ExtLocateNever -> NoRoleJSSecondPass

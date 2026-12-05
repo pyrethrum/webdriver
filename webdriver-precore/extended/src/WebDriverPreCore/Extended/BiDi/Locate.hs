@@ -31,7 +31,7 @@ import WebDriverPreCore.Extended.Common.Locate
     LocateException (..),
     Locator,
     MatchType (..),
-    PreLocateException (..),
+    PartialLocateException,
     RoleLocator (..),
     SingletonCardinality (..),
     addLocToException,
@@ -123,7 +123,7 @@ mkLocParams MkBiDiLocateOpts {mkDefaultLoc = defaultLoc, singletonCardinality, j
       ..
     }
 
-locatePrimative :: (Applicative m) => LocateActions m -> BiDiP.BrowsingContext -> BaseLocateOpts -> BiDiP.Locator -> m (Either PreLocateException BiDiP.LocateNodesResult)
+locatePrimative :: (Applicative m) => LocateActions m -> BiDiP.BrowsingContext -> BaseLocateOpts -> BiDiP.Locator -> m (Either PartialLocateException BiDiP.LocateNodesResult)
 locatePrimative MkLocateActions {catch, locateNodes} context MkBaseLocateOpts {maxNodeCount, serializationOptions, startNodes} locator =
   runLoc
     catch
@@ -163,7 +163,7 @@ runBiDiAction ::
   BiDiP.BrowsingContext ->
   -- | start node (root element)
   Maybe SharedReference ->
-  (LocParams m -> CompoundLocator BiDiLoc -> m (Either PreLocateException r)) ->
+  (LocParams m -> CompoundLocator BiDiLoc -> m (Either PartialLocateException r)) ->
   Locator ->
   m (Either LocateException r)
 runBiDiAction actions@MkLocateActions {catch} opts context mRootId locateAction loc = do
@@ -179,9 +179,9 @@ runBiDiAction actions@MkLocateActions {catch} opts context mRootId locateAction 
       catch
         ( catch
             (bimap (addLocToException loc) id <$> locateAction p compoundLoc)
-            (pure . Left . addLocToException loc . DriverException')
+            (pure . Left . addLocToException loc . DriverException)
         )
-        (pure . Left . addLocToException loc . DriverException')
+        (pure . Left . addLocToException loc . DriverException)
 
 -- | Set the start node (root element) used by the locate.
 setBaseElement :: Maybe SharedReference -> LocParams m -> LocParams m
@@ -200,7 +200,7 @@ biDiLocateSingleton ::
   (Monad m) =>
   LocParams m ->
   CompoundLocator BiDiLoc ->
-  m (Either PreLocateException BiDiP.NodeRemoteValue)
+  m (Either PartialLocateException BiDiP.NodeRemoteValue)
 biDiLocateSingleton prms loc = do
   let singletonCardinality = prms.singletonCardinality
       jsRecheckDisplayed = prms.jsRecheckDisplayed
@@ -226,11 +226,11 @@ biDiLocateSingleton prms loc = do
         )
           >>= bindRight
             \case
-              [] -> pure $ Left elementNotFoundError
+              [] -> pure $ Left elementNotFound
               (x : xs) ->
                 case singletonCardinality of
                   Unique
-                    | not (P.null xs) -> pure $ Left (AmbiguousLocator' ("Multiple elements found matching locator: " <> txt (x : xs)))
+                    | not (P.null xs) -> pure $ Left (AmbiguousLocator ("Multiple elements found matching locator: " <> txt (x : xs)))
                     | otherwise -> pure $ Right x
                   First -> pure $ Right x
 
@@ -240,7 +240,7 @@ biDiLocateAll ::
   (Monad m) =>
   LocParams m ->
   CompoundLocator BiDiLoc ->
-  m (Either PreLocateException [BiDiP.NodeRemoteValue])
+  m (Either PartialLocateException [BiDiP.NodeRemoteValue])
 biDiLocateAll prms loc = do
   let startNodes = prms.startNodes
       jsRecheckDisplayed = prms.jsRecheckDisplayed
@@ -264,7 +264,7 @@ locateElmsBiDi ::
   LocParams m ->
   BaseLocateOpts ->
   CompoundLocator BiDiLoc ->
-  m (Either PreLocateException [BiDiP.NodeRemoteValue])
+  m (Either PartialLocateException [BiDiP.NodeRemoteValue])
 locateElmsBiDi prms baseOpts loc =
   fmap (fmap LST.nub) $
     case loc of
@@ -293,7 +293,7 @@ locateElmsBiDi prms baseOpts loc =
         results <- traverse (locateElmsBiDi prms baseOpts) (toList locs)
         pure $ fmap join $ sequenceA results
   where
-    locateContained :: [BiDiP.NodeRemoteValue] -> CompoundLocator BiDiLoc -> m (Either PreLocateException [BiDiP.NodeRemoteValue])
+    locateContained :: [BiDiP.NodeRemoteValue] -> CompoundLocator BiDiLoc -> m (Either PartialLocateException [BiDiP.NodeRemoteValue])
     locateContained containerIds subLoc = do
       containedResults <-
         traverse
@@ -312,7 +312,7 @@ locateLeafBiDi ::
   LocParams m ->
   BaseLocateOpts ->
   BiDiLoc ->
-  m (Either PreLocateException [BiDiP.NodeRemoteValue])
+  m (Either PartialLocateException [BiDiP.NodeRemoteValue])
 locateLeafBiDi prms baseOpts loc =
   case loc of
     InnerTextBiDi {value, matchType, caseSensitivity, maxDepth} ->
@@ -332,7 +332,7 @@ locateRoleBiDi ::
   LocParams m ->
   BaseLocateOpts ->
   RoleLocator ->
-  m (Either PreLocateException [BiDiP.NodeRemoteValue])
+  m (Either PartialLocateException [BiDiP.NodeRemoteValue])
 locateRoleBiDi prms baseOpts roleSpec =
   case roleSpec of
     RoleName {} -> runLeafLocator prms baseOpts (roleToAccessibility roleSpec)
@@ -348,7 +348,7 @@ locateRoleWithSynonyms ::
   BaseLocateOpts ->
   RoleLocator ->
   [Text] ->
-  m (Either PreLocateException [BiDiP.NodeRemoteValue])
+  m (Either PartialLocateException [BiDiP.NodeRemoteValue])
 locateRoleWithSynonyms prms baseOpts roleLoc synonyms = do
   found <- runLeafLocator prms baseOpts (roleToAccessibility roleLoc)
   case found of
@@ -371,7 +371,7 @@ runLeafLocator ::
   LocParams m ->
   BaseLocateOpts ->
   BiDiP.Locator ->
-  m (Either PreLocateException [BiDiP.NodeRemoteValue])
+  m (Either PartialLocateException [BiDiP.NodeRemoteValue])
 runLeafLocator prms baseOpts bidiLoc = do
   let trace = prms.trace
       context = prms.context
@@ -394,7 +394,7 @@ locateInnerTextBiDi ::
   MatchType ->
   CaseSensitivity ->
   Maybe Word8 ->
-  m (Either PreLocateException [BiDiP.NodeRemoteValue])
+  m (Either PartialLocateException [BiDiP.NodeRemoteValue])
 locateInnerTextBiDi prms baseOpts value matchType cs maxDepth =
   case matchType of
     Full -> leafInnerTxtLocate BiDiP.Full
@@ -450,7 +450,7 @@ jsFilterDisplayed ::
   (Monad m) =>
   LocParams m ->
   [BiDiP.NodeRemoteValue] ->
-  m (Either PreLocateException [BiDiP.NodeRemoteValue])
+  m (Either PartialLocateException [BiDiP.NodeRemoteValue])
 jsFilterDisplayed MkLocParams {context, catch, trace, scriptCallFunction} nodes =
   catch
     ( do
@@ -458,7 +458,7 @@ jsFilterDisplayed MkLocParams {context, catch, trace, scriptCallFunction} nodes 
         trace $ JSDisplayedCheck {beforeCheck = nodes, afterCheck = filtered}
         pure $ Right filtered
     )
-    (pure . Left . DriverException')
+    (pure . Left . DriverException)
   where
     runScript :: [BiDiP.NodeRemoteValue] -> m [Bool]
     runScript nodes' =
@@ -608,5 +608,5 @@ nodeToSharedRef :: BiDiP.NodeRemoteValue -> Maybe SharedReference
 nodeToSharedRef (BiDiP.MkNodeRemoteValue {sharedId, handle}) =
   MkSharedReference <$> sharedId <*> pure handle <*> pure Nothing
 
-elementNotFoundError :: PreLocateException
-elementNotFoundError = ElementNotFound' "No element found matching locator."
+elementNotFound :: PartialLocateException
+elementNotFound = ElementNotFound "No element found matching locator."

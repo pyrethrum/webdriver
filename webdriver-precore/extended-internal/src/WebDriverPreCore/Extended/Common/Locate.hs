@@ -24,11 +24,10 @@ module WebDriverPreCore.Extended.Common.Locate (
     CaseSensitivity(..),
     RoleLocator(..),
 
-    -- * Locate helpers 
+    -- * Locate helpers
     PartialLocateException,
     DisplayedCheck(..),
     SingletonCardinality(..),
-    PreLocateException(..),
     LocateException(..),
     LeafCardinality(..),
     addLocToException,
@@ -59,12 +58,6 @@ import GHC.Stack (HasCallStack)
 import Prelude qualified as P
 import WebDriverPreCore.Error (WebDriverException)
 
-data PreLocateException
-  = AmbiguousLocator' Text
-  | ElementNotFound' Text
-  | DriverException' WebDriverException
-  deriving (Show, Eq)
-
 data LocateException
   = AmbiguousLocator
       { description :: Text,
@@ -83,21 +76,13 @@ data LocateException
 
 type PartialLocateException =  Locator -> LocateException
 
-addLocToException :: Locator -> PreLocateException -> LocateException
-addLocToException loc = \case
-  AmbiguousLocator' desc -> AmbiguousLocator desc loc
-  ElementNotFound' desc -> ElementNotFound desc loc
-  DriverException' e -> DriverException e loc
+addLocToException :: Locator -> PartialLocateException -> LocateException
+addLocToException loc partial = partial loc
 
 instance Exception LocateException
-instance Exception PreLocateException
 
--- | Run a locator action, catching:
---
---   1. the driver exception (e.g. 'WebDriverException' from the underlying HTTP
---      or BiDi call) — wrapped as 'DriverException''
---   2. any 'PreLocateException' thrown via 'throw'
---      (e.g. 'AmbiguousLocator'', 'ElementNotFound'')
+-- | Run a locator action, catching the driver exception (e.g. 'WebDriverException'
+--   from the underlying HTTP or BiDi call) — wrapped as 'DriverException'.
 --
 -- Generalised over the locator type @l@ and the result type @r@ so it can be
 -- shared between the HTTP and BiDi backends. For HTTP @r ~ [ElementId]@; for
@@ -106,13 +91,11 @@ runLoc :: forall m l r. Applicative m =>
   (forall x e. (HasCallStack, Exception e) => m x -> (e -> m x) -> m x) -- ^ catch
   -> (l -> m r) -- ^ locator action
   -> l -- ^ locator
-  -> m (Either PreLocateException r)
+  -> m (Either PartialLocateException r)
 runLoc catch locAction loc =
-  catch  -- catch PreLocateException thrown via 'throw' (e.g. AmbiguousLocator', ElementNotFound')
-    (catch -- catch the driver exception (e.g. WebDriverException) from underlying HTTP / BiDi calls
-      (Right <$> locAction loc)
-      (pure . Left . DriverException'))
-    (pure . Left)
+  catch
+    (Right <$> locAction loc)
+    (pure . Left . DriverException)
 
 data LeafCardinality = FindFirst | FindAll deriving (Show, Eq, Generic)
 
