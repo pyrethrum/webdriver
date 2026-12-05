@@ -1,9 +1,8 @@
-module WebDriverPreCore.Extended.Common.Locate (
-    CompoundLocator(..),
-    Locator(..),
-    HttpLoc(..),
-    InvalidLocator(..),
-    Protocol(..),
+module WebDriverPreCore.Extended.Common.Locate
+  ( CompoundLocator (..),
+    Locator (..),
+    HttpLoc (..),
+    Protocol (..),
 
     -- * HTTP
     transformHttp,
@@ -16,20 +15,20 @@ module WebDriverPreCore.Extended.Common.Locate (
 
     -- * BiDi
     transformBiDi,
-    BiDiLoc(..),
+    BiDiLoc (..),
 
     -- * Re-exports from Internal
     AriaRole (..),
     MatchType (..),
-    CaseSensitivity(..),
-    RoleLocator(..),
+    CaseSensitivity (..),
+    RoleLocator (..),
 
     -- * Locate helpers
     PartialLocateException,
-    DisplayedCheck(..),
-    SingletonCardinality(..),
-    LocateException(..),
-    LeafCardinality(..),
+    DisplayedCheck (..),
+    SingletonCardinality (..),
+    LocateException (..),
+    LeafCardinality (..),
     addLocToException,
     runLoc,
     displayedFunctionDeclaration,
@@ -37,26 +36,27 @@ module WebDriverPreCore.Extended.Common.Locate (
     shouldRunDisplayedCheck,
     filterDisplayed,
     filterDisplayedForSingleton,
-) where
+  )
+where
 
 import Control.Exception (Exception)
+import Control.Monad ((>=>))
 import Data.Aeson (FromJSON, ToJSON)
+import Data.Function ((&))
 import Data.Functor.Identity (Identity (..))
 import Data.List (nub)
 import Data.List.NonEmpty (NonEmpty (..), toList)
-import Data.Maybe (fromMaybe, catMaybes)
+import Data.Maybe (catMaybes, fromMaybe)
 import Data.Text (Text, intercalate, pack, splitOn, toLower)
 import Data.Text qualified as T
 import Data.Word (Word8)
 import GHC.Generics (Generic)
-import WebDriverPreCore.Utils.Utils (txt)
-import WebDriverPreCore.BiDi.Protocol ( BrowsingContext )
-import Prelude
-import Control.Monad ((>=>))
-import Data.Function ((&))
 import GHC.Stack (HasCallStack)
-import Prelude qualified as P
+import WebDriverPreCore.BiDi.Protocol (BrowsingContext)
 import WebDriverPreCore.Error (WebDriverException)
+import WebDriverPreCore.Utils.Utils (txt)
+import Prelude
+import Prelude qualified as P
 
 data LocateException
   = AmbiguousLocator
@@ -67,14 +67,14 @@ data LocateException
       { description :: Text,
         locator :: Locator
       }
-  | InvalidLocator {description :: Text, locator :: Locator} 
-  | DriverException {
-      driverException :: WebDriverException,
-      locator :: Locator
-    }
+  | InvalidLocator {description :: Text, locator :: Locator}
+  | DriverException
+      { driverException :: WebDriverException,
+        locator :: Locator
+      }
   deriving (Show, Eq)
 
-type PartialLocateException =  Locator -> LocateException
+type PartialLocateException = Locator -> LocateException
 
 addLocToException :: Locator -> PartialLocateException -> LocateException
 addLocToException loc partial = partial loc
@@ -87,11 +87,16 @@ instance Exception LocateException
 -- Generalised over the locator type @l@ and the result type @r@ so it can be
 -- shared between the HTTP and BiDi backends. For HTTP @r ~ [ElementId]@; for
 -- BiDi @r ~ 'BiDiP.LocateNodesResult'@.
-runLoc :: forall m l r. Applicative m =>
-  (forall x e. (HasCallStack, Exception e) => m x -> (e -> m x) -> m x) -- ^ catch
-  -> (l -> m r) -- ^ locator action
-  -> l -- ^ locator
-  -> m (Either PartialLocateException r)
+runLoc ::
+  forall m l r.
+  (Applicative m) =>
+  -- | catch
+  (forall x e. (HasCallStack, Exception e) => m x -> (e -> m x) -> m x) ->
+  -- | locator action
+  (l -> m r) ->
+  -- | locator
+  l ->
+  m (Either PartialLocateException r)
 runLoc catch locAction loc =
   catch
     (Right <$> locAction loc)
@@ -161,7 +166,7 @@ shouldRunDisplayedCheck check isUnique =
 --   @runScript@ receives the candidate element references and returns one
 --   boolean per element (the result of the displayed check). The candidates are
 --   then zipped with the results, keeping only the displayed elements.
-filterDisplayed :: forall m el. Monad m => ([el] -> m [Bool]) -> [el] -> m [el]
+filterDisplayed :: forall m el. (Monad m) => ([el] -> m [Bool]) -> [el] -> m [el]
 filterDisplayed runScript elms = do
   bools <- runScript elms
   pure $ P.map P.fst . P.filter P.snd $ P.zip elms bools
@@ -177,23 +182,24 @@ filterDisplayedForSingleton filterAction = \case
 
 -- ###################################### Top-level transform functions #####################################
 
-transformHttp :: (Text -> Locator) -> Locator -> Either InvalidLocator (CompoundLocator HttpLoc)
-transformHttp  = transform' toIntermediate derivedAndTagsToXPath
+transformHttp :: (Text -> Locator) -> Locator -> Either LocateException (CompoundLocator HttpLoc)
+transformHttp = transform' toIntermediate derivedAndTagsToXPath
 
-transformBiDi :: (Text -> Locator) -> Locator -> Either InvalidLocator (CompoundLocator BiDiLoc)
+transformBiDi :: (Text -> Locator) -> Locator -> Either LocateException (CompoundLocator BiDiLoc)
 transformBiDi = transform' toIntermediateBiDi derivedAndTagsToXPathBiDi
 
-transform' :: forall a b. (Show a, Eq a) =>
-  ((Text -> Locator) -> Locator -> Either InvalidLocator (CompoundLocatorI a))
-  -> (CompoundLocatorI a -> CompoundLocatorI b)
-  -> (Text -> Locator)
-  -> Locator
-  -> Either InvalidLocator (CompoundLocator b)
+transform' ::
+  forall a b.
+  (Show a, Eq a) =>
+  ((Text -> Locator) -> Locator -> Either LocateException (CompoundLocatorI a)) ->
+  (CompoundLocatorI a -> CompoundLocatorI b) ->
+  (Text -> Locator) ->
+  Locator ->
+  Either LocateException (CompoundLocator b)
 transform' locToIntermediate eliminateDrived defLoc loc = do
   locI <- locToIntermediate defLoc loc
   simplified <- simplify loc locI
-  Right . intermediateToFinal $ eliminateDrived simplified 
-
+  Right . intermediateToFinal $ eliminateDrived simplified
 
 -- ###################################### Locator types (and subtypes) #####################################
 
@@ -202,8 +208,7 @@ data RoleLocator
   | RoleType {role :: AriaRole}
   | RoleName {name :: Text}
   deriving
-    (
-      Show,
+    ( Show,
       Eq,
       Ord,
       Generic
@@ -216,7 +221,7 @@ instance FromJSON RoleLocator
 -- | Locator for use with both HTTP and BiDi protocols.
 data Locator
   = -- universal
-  AllElms
+    AllElms
   | CSS {value :: Text}
   | XPath {value :: Text}
   | ID {value :: Text}
@@ -325,10 +330,10 @@ data LocatorI
   | XPathI {value :: Text}
   | RoleI {roleSpec :: RoleLocator, xpath :: Text}
   deriving (Show, Eq, Ord)
+
 data HttpLoc
-  = 
-    CSSHttp {value :: Text}
-  | XPathHttp {value :: Text} 
+  = CSSHttp {value :: Text}
+  | XPathHttp {value :: Text}
   | RoleHttp {roleSpec :: RoleLocator, xpath :: Text}
   deriving
     ( Show,
@@ -347,8 +352,8 @@ instance FromJSON HttpLoc
 -- 1: Initial conversion (Locator → CompoundLocator LocatorI)
 -----------------------------------------------------------------------------
 
-toIntermediate :: (Text -> Locator) -> Locator -> Either InvalidLocator (CompoundLocatorI LocatorI)
-toIntermediate defLoc loc = 
+toIntermediate :: (Text -> Locator) -> Locator -> Either LocateException (CompoundLocatorI LocatorI)
+toIntermediate defLoc loc =
   case loc of
     -- fallable conversions
     Attribute {name, value, matchType, caseSensitivity}
@@ -358,10 +363,10 @@ toIntermediate defLoc loc =
           Right $ XPathDerivedLeaf {tagM = Nothing, body = attrPredX name value matchType caseSensitivity}
     Default {value} ->
       let resolved = defLoc value
-      in if hasDefault resolved
-        then failLocator "Default locator cannot resolve to another Default"
-        else toIntermediate defLoc resolved
-    BiDiContext {} -> 
+       in if hasDefault resolved
+            then failLocator "Default locator cannot resolve to another Default"
+            else toIntermediate defLoc resolved
+    BiDiContext {} ->
       failLocator "BiDiContext locator cannot be used with HTTP protocol"
     Contains {container, contained} ->
       ContainsI <$> toIntermediate defLoc container <*> toIntermediate defLoc contained
@@ -380,9 +385,9 @@ toIntermediate defLoc loc =
     Role {role} -> leaf $ RoleI {roleSpec = role, xpath = roleToXPath role}
     InnerText {..} ->
       Right $ XPathDerivedLeaf {tagM = Nothing, body = innerTextPredX value caseSensitivity matchType maxDepth}
-  where 
+  where
     leaf = Right . LeafI
-    failLocator msg = Left $ MkInvalidLocator loc msg
+    failLocator msg = Left $ InvalidLocator {description = msg, locator = loc}
 
 -----------------------------------------------------------------------------
 -- 3: Final conversion (HTTP)
@@ -435,8 +440,7 @@ data LocatorIBiDi
   deriving (Show, Eq, Ord)
 
 data BiDiLoc
-  = 
-    CSSBiDi {value :: Text}
+  = CSSBiDi {value :: Text}
   | XPathBiDi {value :: Text}
   | RoleBiDi {roleSpec :: RoleLocator}
   | ContextBiDi {context :: BrowsingContext}
@@ -459,8 +463,8 @@ data BiDiLoc
 -- 1: Initial conversion (Locator → CompoundLocator LocatorIBiDi)
 -----------------------------------------------------------------------------
 
-toIntermediateBiDi :: (Text -> Locator) -> Locator -> Either InvalidLocator (CompoundLocatorI LocatorIBiDi)
-toIntermediateBiDi defLoc loc = 
+toIntermediateBiDi :: (Text -> Locator) -> Locator -> Either LocateException (CompoundLocatorI LocatorIBiDi)
+toIntermediateBiDi defLoc loc =
   case loc of
     -- fallable conversions
     Attribute {name, value, matchType, caseSensitivity}
@@ -470,10 +474,10 @@ toIntermediateBiDi defLoc loc =
           Right $ XPathDerivedLeaf {tagM = Nothing, body = attrPredX name value matchType caseSensitivity}
     Default {value} ->
       let resolved = defLoc value
-      in if hasDefault resolved
-        then failLocator "Default locator cannot resolve to another Default"
-        else toIntermediateBiDi defLoc resolved
-    BiDiContext {context} -> 
+       in if hasDefault resolved
+            then failLocator "Default locator cannot resolve to another Default"
+            else toIntermediateBiDi defLoc resolved
+    BiDiContext {context} ->
       leaf $ BiDiContextI {context}
     Contains {container, contained} ->
       ContainsI <$> toIntermediateBiDi defLoc container <*> toIntermediateBiDi defLoc contained
@@ -492,9 +496,9 @@ toIntermediateBiDi defLoc loc =
     Role {role} -> leaf $ RoleIBiDI {roleSpec = role}
     InnerText {value, matchType, caseSensitivity, maxDepth} ->
       leaf $ InnerTextIBiDI {value, matchType, caseSensitivity, maxDepth}
-  where 
+  where
     leaf = Right . LeafI
-    failLocator msg = Left $ MkInvalidLocator loc msg
+    failLocator msg = Left $ InvalidLocator {description = msg, locator = loc}
 
 -----------------------------------------------------------------------------
 -- 3: Final conversion (BiDi)
@@ -546,9 +550,9 @@ data CompoundLocator a
   | AnyC {elms :: NonEmpty (CompoundLocator a)}
   deriving (Show, Eq, Ord, Functor, Foldable, Traversable, Generic)
 
-instance ToJSON a => ToJSON (CompoundLocator a)
+instance (ToJSON a) => ToJSON (CompoundLocator a)
 
-instance FromJSON a => FromJSON (CompoundLocator a)
+instance (FromJSON a) => FromJSON (CompoundLocator a)
 
 -- ###################################### Common transformation functions #####################################
 
@@ -567,7 +571,7 @@ intermediateToFinal = \case
 
 -- | Shared simplification pipeline: flatten, merge, distribute tags, unwrap.
 --   Fixed-point loop — repeats until no more simplifications apply.
-simplify :: (Show a, Eq a )=> Locator -> CompoundLocatorI a -> Either InvalidLocator (CompoundLocatorI a)
+simplify :: (Show a, Eq a) => Locator -> CompoundLocatorI a -> Either LocateException (CompoundLocatorI a)
 simplify srcLoc current = do
   merged <- mergeContiguous srcLoc $ unnestAnysAlls current
   tagged <- distributeTagsInAll srcLoc merged
@@ -583,96 +587,105 @@ simplify srcLoc current = do
 unnestAnysAlls :: CompoundLocatorI a -> CompoundLocatorI a
 unnestAnysAlls = \case
   AllI elms ->
-    AllI $ unnestAnysAlls <$> elms >>= (\case 
-        AllI xs -> xs
-        x -> x :| [] )
+    AllI $
+      unnestAnysAlls <$> elms
+        >>= ( \case
+                AllI xs -> xs
+                x -> x :| []
+            )
   AnyI elms ->
-    AnyI $ unnestAnysAlls <$> elms >>= (\case
-        AnyI xs -> xs
-        x -> x :| [] )
+    AnyI $
+      unnestAnysAlls <$> elms
+        >>= ( \case
+                AnyI xs -> xs
+                x -> x :| []
+            )
   ContainsI c d -> ContainsI (unnestAnysAlls c) (unnestAnysAlls d)
   other -> other
 
 -----------------------------------------------------------------------------
 -- 2b. Combine contiguous XPathIDs
 -----------------------------------------------------------------------------
-mergeContiguous :: Locator -> CompoundLocatorI a -> Either InvalidLocator (CompoundLocatorI a)
+mergeContiguous :: Locator -> CompoundLocatorI a -> Either LocateException (CompoundLocatorI a)
 mergeContiguous srcLoc li = mergeAnys <$> mergeAlls srcLoc li
 
 bracket :: Text -> Text
-bracket t = "(" <> t <> ")" 
+bracket t = "(" <> t <> ")"
 
-mergeTags :: Locator -> Maybe Text -> Maybe Text -> Either InvalidLocator (Maybe Text)
+mergeTags :: Locator -> Maybe Text -> Maybe Text -> Either LocateException (Maybe Text)
 mergeTags srcLoc = \cases
   Nothing Nothing -> Right Nothing
   (Just t) Nothing -> Right $ Just t
   Nothing (Just t) -> Right $ Just t
   (Just t1) (Just t2)
     | t1 == t2 -> Right (Just t1)
-    | otherwise -> Left $ MkInvalidLocator srcLoc ("Contradictory tags in All combinator: " <> txt srcLoc <> "\n " <> t1 <> " and " <> t2)
+    | otherwise -> Left $ InvalidLocator {description = "Contradictory tags in All combinator: " <> txt srcLoc <> "\n " <> t1 <> " and " <> t2, locator = srcLoc}
 
-mergeAlls :: Locator -> CompoundLocatorI a -> Either InvalidLocator (CompoundLocatorI a)
-mergeAlls srcLoc = 
-  mapCompoundLocBottomUpM (\case 
-   AllI elms -> AllI <$> mergeAllElms elms
-   other -> Right other)
- where
-   mergeAllElms :: NonEmpty (CompoundLocatorI a) -> Either InvalidLocator (NonEmpty (CompoundLocatorI a))
-   mergeAllElms = \case
-       (XPathDerivedLeaf tm1 b1 :| XPathDerivedLeaf tm2 b2 : rest) -> 
-         do 
+mergeAlls :: Locator -> CompoundLocatorI a -> Either LocateException (CompoundLocatorI a)
+mergeAlls srcLoc =
+  mapCompoundLocBottomUpM
+    ( \case
+        AllI elms -> AllI <$> mergeAllElms elms
+        other -> Right other
+    )
+  where
+    mergeAllElms :: NonEmpty (CompoundLocatorI a) -> Either LocateException (NonEmpty (CompoundLocatorI a))
+    mergeAllElms = \case
+      (XPathDerivedLeaf tm1 b1 :| XPathDerivedLeaf tm2 b2 : rest) ->
+        do
           tag <- mergeTags srcLoc tm1 tm2
-          mergeAllElms $ XPathDerivedLeaf {tagM = tag, body = bracket b1 <> " and " <> bracket b2} :| rest 
-       x -> Right x
+          mergeAllElms $ XPathDerivedLeaf {tagM = tag, body = bracket b1 <> " and " <> bracket b2} :| rest
+      x -> Right x
 
 mergeAnys :: CompoundLocatorI a -> CompoundLocatorI a
-mergeAnys  = 
-  mapCompoundLocBottomUp (\case 
-   AnyI elms -> AnyI $ mergeAnyElms elms
-   other -> other)
- where
-   mergeAnyElms :: NonEmpty (CompoundLocatorI a) -> NonEmpty (CompoundLocatorI a)
-   mergeAnyElms = \case
-       -- Merge XPathIDs with identical tags
-       (XPathDerivedLeaf tm1 b1 :| XPathDerivedLeaf tm2 b2 : rest) ->
-        -- if tags are identical then they can be merged 
+mergeAnys =
+  mapCompoundLocBottomUp
+    ( \case
+        AnyI elms -> AnyI $ mergeAnyElms elms
+        other -> other
+    )
+  where
+    mergeAnyElms :: NonEmpty (CompoundLocatorI a) -> NonEmpty (CompoundLocatorI a)
+    mergeAnyElms = \case
+      -- Merge XPathIDs with identical tags
+      (XPathDerivedLeaf tm1 b1 :| XPathDerivedLeaf tm2 b2 : rest) ->
+        -- if tags are identical then they can be merged
         -- Nothing cannot be merged with Just because Nothing represents any tag
-         mergeAnyElms $ 
-          if tm1 == tm2 then 
-            XPathDerivedLeaf tm1 (bracket b1 <> " or " <> bracket b2) :| rest
-          else
-            XPathDerivedLeaf Nothing (xpathTxt1 <> " or " <> xpathTxt2) :| rest
-          where
-            xpathTxt1 = inlineTag tm1 b1
-            xpathTxt2 = inlineTag tm2 b2
-            inlineTag tagM body =
-              tagM & maybe 
-                (bracket body)
-                \t -> "(" <> selfTag t <> " and " <> bracket body <> ")"
-                          
-       -- Tag overrides XPathDerived with the same tag (eg div or div && class => div as all div && class will satisfy div)
-       (TagLeaf tag :| XPathDerivedLeaf {tagM = Just tm} : rest)  | tag == tm ->
-          mergeAnyElms $ TagLeaf tag :| rest
-       -- as above flipped
-       (XPathDerivedLeaf {tagM = Just tm} :| TagLeaf tag : rest) | tag == tm ->
-         mergeAnyElms $ TagLeaf tag :| rest
-       
-       -- TagLeaf followed by XPathDerived with wildcard (no tag)
-       -- Any(Tag "div", Class "foo") → .//*[self::div or (...)]
-       (TagLeaf tag :| XPathDerivedLeaf {tagM = Nothing, body} : rest) ->
-         mergeAnyElms $ XPathDerivedLeaf {tagM = Nothing, body = selfTag tag <> " or " <> bracket body} :| rest
-       -- as above flipped
-       (XPathDerivedLeaf {tagM = Nothing, body} :| TagLeaf tag : rest) ->
-         mergeAnyElms $ XPathDerivedLeaf {tagM = Nothing, body = bracket body <> " or " <> selfTag tag} :| rest
+        mergeAnyElms $
+          if tm1 == tm2
+            then
+              XPathDerivedLeaf tm1 (bracket b1 <> " or " <> bracket b2) :| rest
+            else
+              XPathDerivedLeaf Nothing (xpathTxt1 <> " or " <> xpathTxt2) :| rest
+        where
+          xpathTxt1 = inlineTag tm1 b1
+          xpathTxt2 = inlineTag tm2 b2
+          inlineTag tagM body =
+            tagM & maybe
+              (bracket body)
+              \t -> "(" <> selfTag t <> " and " <> bracket body <> ")"
 
-       (TagLeaf tag1  :| TagLeaf tag2 : rest) ->
-         mergeAnyElms $ XPathDerivedLeaf {tagM = Nothing, body = selfTag tag1 <> " or " <> selfTag tag2} :| rest
-       
-       x -> x
-    where 
-      selfTag :: Text -> Text
-      selfTag tag = "self::" <> tag
-           
+      -- Tag overrides XPathDerived with the same tag (eg div or div && class => div as all div && class will satisfy div)
+      (TagLeaf tag :| XPathDerivedLeaf {tagM = Just tm} : rest)
+        | tag == tm ->
+            mergeAnyElms $ TagLeaf tag :| rest
+      -- as above flipped
+      (XPathDerivedLeaf {tagM = Just tm} :| TagLeaf tag : rest)
+        | tag == tm ->
+            mergeAnyElms $ TagLeaf tag :| rest
+      -- TagLeaf followed by XPathDerived with wildcard (no tag)
+      -- Any(Tag "div", Class "foo") → .//*[self::div or (...)]
+      (TagLeaf tag :| XPathDerivedLeaf {tagM = Nothing, body} : rest) ->
+        mergeAnyElms $ XPathDerivedLeaf {tagM = Nothing, body = selfTag tag <> " or " <> bracket body} :| rest
+      -- as above flipped
+      (XPathDerivedLeaf {tagM = Nothing, body} :| TagLeaf tag : rest) ->
+        mergeAnyElms $ XPathDerivedLeaf {tagM = Nothing, body = bracket body <> " or " <> selfTag tag} :| rest
+      (TagLeaf tag1 :| TagLeaf tag2 : rest) ->
+        mergeAnyElms $ XPathDerivedLeaf {tagM = Nothing, body = selfTag tag1 <> " or " <> selfTag tag2} :| rest
+      x -> x
+      where
+        selfTag :: Text -> Text
+        selfTag tag = "self::" <> tag
 
 -----------------------------------------------------------------------------
 -- 2c. Assign tags
@@ -691,68 +704,71 @@ collectTags = \case
   AnyI xs -> toList xs >>= collectTags
 
 -- copy tags from TagLeaf and XPathDerivedLeaf to all reachable XPathDerivedLeaf descendants, and remove the TagLeaf if possible.
-distributeTagsInAll :: Locator -> CompoundLocatorI a -> Either InvalidLocator (CompoundLocatorI a)
-distributeTagsInAll srcLocator = 
-    mapCompoundLocBottomUpM (\case
-      AllI elms -> AllI <$> distributeTagsToAllElms  elms
-      other -> Right other)
-    where
-      distributeTagsToAllElms ::  NonEmpty (CompoundLocatorI a) -> Either InvalidLocator (NonEmpty (CompoundLocatorI a))
-      distributeTagsToAllElms elms = do
-        let tagVals = nub $ toList elms >>= collectTags
-            -- Tags from direct children (TagLeaf or tagged XPathDerivedLeaf only, no recursion).
-            -- Used to decide whether to distribute: if all tags come from nested
-            -- combinators (AnyI/ContainsI etc.) with no direct child tag source,
-            -- skip distribution to avoid corrupting unrelated branches.
-            directTagVals = nub . catMaybes $ toList elms >>= \case
-              TagLeaf t -> [Just t]
-              XPathDerivedLeaf {tagM = Just t} -> [Just t]
-              _ -> [Nothing]
-        
-        -- 2c-ii: Contradictory tag detection (all descendants)
-        case tagVals of
-          -- no tags, nothing to check
-          [] -> pure elms 
-          -- contradictory tags
-          _ : _ : _ -> Left . MkInvalidLocator srcLocator $ 
-            "Contradictory tags in All combinator: " <> T.intercalate ", " tagVals
-          -- singleton tag -> check if removable
-          [t] ->
-            case directTagVals of
-              -- Tag only from nested sources (Any/Contains/etc.), not a direct constraint.
-              -- Don't distribute — it would corrupt unrelated branches.
-              [] -> pure elms
-              _ -> case result of
-                -- empty list wont happen unless there is a bug
-                [] -> error "distributeTagsInAll: empty result"
-                x : xs -> Right (x :| xs)
-            where
-                elements = toList elms
-                distributed = copyTagToXPath t <$> elms
-                canRemove = all isTagOrXPathID distributed && not (all isTag elements)
-                result = if canRemove 
-                        then filter isNotTag $ toList distributed
-                        else toList distributed
-      
-      copyTagToXPath :: Text -> CompoundLocatorI a -> CompoundLocatorI a
-      copyTagToXPath t = \case
-          XPathDerivedLeaf _ body -> XPathDerivedLeaf {tagM = Just t, body}
-          other -> other
+distributeTagsInAll :: Locator -> CompoundLocatorI a -> Either LocateException (CompoundLocatorI a)
+distributeTagsInAll srcLocator =
+  mapCompoundLocBottomUpM
+    ( \case
+        AllI elms -> AllI <$> distributeTagsToAllElms elms
+        other -> Right other
+    )
+  where
+    distributeTagsToAllElms :: NonEmpty (CompoundLocatorI a) -> Either LocateException (NonEmpty (CompoundLocatorI a))
+    distributeTagsToAllElms elms = do
+      let tagVals = nub $ toList elms >>= collectTags
+          -- Tags from direct children (TagLeaf or tagged XPathDerivedLeaf only, no recursion).
+          -- Used to decide whether to distribute: if all tags come from nested
+          -- combinators (AnyI/ContainsI etc.) with no direct child tag source,
+          -- skip distribution to avoid corrupting unrelated branches.
+          directTagVals =
+            nub . catMaybes $
+              toList elms >>= \case
+                TagLeaf t -> [Just t]
+                XPathDerivedLeaf {tagM = Just t} -> [Just t]
+                _ -> [Nothing]
 
-      isTagOrXPathID :: CompoundLocatorI a -> Bool
-      isTagOrXPathID = \case
-          XPathDerivedLeaf {} -> True
-          TagLeaf {} -> True
-          _ -> False
+      -- 2c-ii: Contradictory tag detection (all descendants)
+      case tagVals of
+        -- no tags, nothing to check
+        [] -> pure elms
+        -- contradictory tags
+        _ : _ : _ -> Left $ InvalidLocator {description = "Contradictory tags in All combinator: " <> T.intercalate ", " tagVals, locator = srcLocator}
+        -- singleton tag -> check if removable
+        [t] ->
+          case directTagVals of
+            -- Tag only from nested sources (Any/Contains/etc.), not a direct constraint.
+            -- Don't distribute — it would corrupt unrelated branches.
+            [] -> pure elms
+            _ -> case result of
+              -- empty list wont happen unless there is a bug
+              [] -> error "distributeTagsInAll: empty result"
+              x : xs -> Right (x :| xs)
+          where
+            elements = toList elms
+            distributed = copyTagToXPath t <$> elms
+            canRemove = all isTagOrXPathID distributed && not (all isTag elements)
+            result =
+              if canRemove
+                then filter isNotTag $ toList distributed
+                else toList distributed
 
-      isTag :: CompoundLocatorI a -> Bool
-      isTag = \case
-          TagLeaf {} -> True
-          _ -> False
+    copyTagToXPath :: Text -> CompoundLocatorI a -> CompoundLocatorI a
+    copyTagToXPath t = \case
+      XPathDerivedLeaf _ body -> XPathDerivedLeaf {tagM = Just t, body}
+      other -> other
 
-      isNotTag :: CompoundLocatorI a -> Bool
-      isNotTag = not . isTag
+    isTagOrXPathID :: CompoundLocatorI a -> Bool
+    isTagOrXPathID = \case
+      XPathDerivedLeaf {} -> True
+      TagLeaf {} -> True
+      _ -> False
 
+    isTag :: CompoundLocatorI a -> Bool
+    isTag = \case
+      TagLeaf {} -> True
+      _ -> False
+
+    isNotTag :: CompoundLocatorI a -> Bool
+    isNotTag = not . isTag
 
 -----------------------------------------------------------------------------
 -- 2d. Unwrap single-child combinators
@@ -766,7 +782,7 @@ unwrapSingletonCombinators = mapCompoundLocBottomUp $ \case
 
 -- | Map over a 'CompoundLocator' tree bottom-up, with monadic effects.
 --   that support it (e.g. 'Either', 'Maybe').
-mapCompoundLocBottomUpM :: Monad m => (CompoundLocatorI a -> m (CompoundLocatorI a)) -> CompoundLocatorI a -> m (CompoundLocatorI a)
+mapCompoundLocBottomUpM :: (Monad m) => (CompoundLocatorI a -> m (CompoundLocatorI a)) -> CompoundLocatorI a -> m (CompoundLocatorI a)
 mapCompoundLocBottomUpM f = recurse >=> f
   where
     mapf = mapCompoundLocBottomUpM f
@@ -775,7 +791,7 @@ mapCompoundLocBottomUpM f = recurse >=> f
       AllI elms -> AllI <$> traverse mapf elms
       AnyI elms -> AnyI <$> traverse mapf elms
       other -> pure other
- 
+
 -- | Map over a 'CompoundLocator' tree bottom-up.
 --   Expressed via 'mapCompoundLocBottomUpM' using the 'Identity' monad.
 mapCompoundLocBottomUp :: (CompoundLocatorI a -> CompoundLocatorI a) -> CompoundLocatorI a -> CompoundLocatorI a
@@ -889,26 +905,26 @@ wildcardPredX normText val =
   let parts = filter (not . T.null) $ splitOn "*" val
       startsWithWildcard = "*" `T.isPrefixOf` val
       endsWithWildcard = "*" `T.isSuffixOf` val
-  in case parts of
-       [] -> "true()"
-       [single]
-         | startsWithWildcard && endsWithWildcard ->
-             "contains(" <> normText <> ", '" <> single <> "')"
-         | startsWithWildcard ->
-             "substring(" <> normText <> ", string-length(" <> normText <> ") - string-length('" <> single <> "') + 1) = '" <> single <> "'"
-         | endsWithWildcard ->
-             "starts-with(" <> normText <> ", '" <> single <> "')"
-         | otherwise -> normText <> "='" <> single <> "'"
-       _ ->
-         let buildP (preds, curText) (idx, part) =
-               let predicate =
-                     if idx == (0 :: Int) && not startsWithWildcard
-                       then "starts-with(" <> curText <> ", '" <> part <> "')"
-                       else "contains(" <> curText <> ", '" <> part <> "')"
-                   nextText = "substring-after(" <> curText <> ", '" <> part <> "')"
-               in (preds <> [predicate], nextText)
-             (predicates, _) = foldl' buildP ([], normText) (zip [0 ..] parts)
-         in intercalate " and " predicates
+   in case parts of
+        [] -> "true()"
+        [single]
+          | startsWithWildcard && endsWithWildcard ->
+              "contains(" <> normText <> ", '" <> single <> "')"
+          | startsWithWildcard ->
+              "substring(" <> normText <> ", string-length(" <> normText <> ") - string-length('" <> single <> "') + 1) = '" <> single <> "'"
+          | endsWithWildcard ->
+              "starts-with(" <> normText <> ", '" <> single <> "')"
+          | otherwise -> normText <> "='" <> single <> "'"
+        _ ->
+          let buildP (preds, curText) (idx, part) =
+                let predicate =
+                      if idx == (0 :: Int) && not startsWithWildcard
+                        then "starts-with(" <> curText <> ", '" <> part <> "')"
+                        else "contains(" <> curText <> ", '" <> part <> "')"
+                    nextText = "substring-after(" <> curText <> ", '" <> part <> "')"
+                 in (preds <> [predicate], nextText)
+              (predicates, _) = foldl' buildP ([], normText) (zip [0 ..] parts)
+           in intercalate " and " predicates
 
 -----------------------------------------------------------------------------
 -- Role helpers
@@ -953,19 +969,18 @@ roleToXPath roleLoc = case roleLoc of
 
 -- | the content of the role type xpath no: //*[ ]
 roleTypeXPathContent :: Bool -> AriaRole -> Text
-roleTypeXPathContent wantBrackets r = 
+roleTypeXPathContent wantBrackets r =
   if wantBrackets
     then "[" <> content <> "]"
     else content
-  where 
+  where
     content = implicitRoleXPath r <> " or " <> explicitRolePredX r
 
 -- | XPath predicate matching elements whose explicit @role@ attribute equals
 --   the canonical ARIA role or one of its synonyms.
 explicitRolePredX :: AriaRole -> Text
 explicitRolePredX r =
-  intercalate " or " [ "@role='" <> label <> "'" | label <- roleLabelText r : getSynonyms r ]
-
+  intercalate " or " ["@role='" <> label <> "'" | label <- roleLabelText r : getSynonyms r]
 
 -- | Maps an ARIA role to an XPath predicate matching elements that have
 --   that role implicitly (i.e. without an explicit role= attribute).
@@ -1031,11 +1046,11 @@ anyLoc p = foldLoc (\acc loc -> acc || p loc) False
 
 -- | Returns 'True' if a 'Default' constructor appears anywhere within the locator tree.
 hasDefault :: Locator -> Bool
-hasDefault = 
+hasDefault =
   anyLoc $
-    \case 
-       Default {} -> True
-       _ -> False
+    \case
+      Default {} -> True
+      _ -> False
 
 upperAlpha :: Text
 upperAlpha = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
