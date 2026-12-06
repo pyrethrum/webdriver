@@ -6,7 +6,6 @@ module WebDriverPreCore.Extended.Locators
     AriaRole (..),
     CaseSensitivity (..),
     DisplayedCheck (..),
-    InvalidLocator(..),
     LocateException (..),
     MatchType (..),
     RoleLocator (..),
@@ -200,8 +199,7 @@ import WebDriverPreCore.Extended.Common.Locate
     LocateException (..),
     Locator (..),
     MatchType (..),
-    RoleLocator (..), 
-    InvalidLocator(..)
+    RoleLocator (..)  
   )
 import Prelude
 

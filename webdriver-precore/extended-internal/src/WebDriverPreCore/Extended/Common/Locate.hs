@@ -67,12 +67,17 @@ data LocateException
       { description :: Text,
         locator :: Locator
       }
-  | InvalidLocator {description :: Text, locator :: Locator}
+  | InvalidLocator
+      { description :: Text,
+        locator :: Locator
+      }
   | DriverException
       { driverException :: WebDriverException,
         locator :: Locator
       }
-  deriving (Show, Eq)
+  deriving (Show, Eq, Generic)
+
+instance ToJSON LocateException
 
 type PartialLocateException = Locator -> LocateException
 

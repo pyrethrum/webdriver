@@ -13,7 +13,7 @@ where
 
 import WebDriverPreCore.Utils.Aeson (jsonToText)
 import Control.Exception (Exception (..))
-import Data.Aeson (FromJSON (..), Options (..), Value, defaultOptions, genericParseJSON, withObject)
+import Data.Aeson (FromJSON (..), Options (..), Value, defaultOptions, genericParseJSON, withObject, ToJSON)
 import Data.Aeson.Types (Parser, parseEither, parseMaybe, (.:))
 import Data.Bifunctor (first)
 import Data.Char (isUpper, toLower)
@@ -75,8 +75,9 @@ data ErrorType
   | UnableToSetFileInput
   | UnavailableNetworkData
   | UnderspecifiedStoragePartition
-  deriving (Eq, Read, Show, Ord, Bounded, Enum)
+  deriving (Eq, Read, Show, Ord, Bounded, Enum, Generic)
 
+instance ToJSON ErrorType
 instance FromJSON ErrorType where
   parseJSON :: Value -> Parser ErrorType
   parseJSON = withObject "ErrorType" $ \o -> do
@@ -166,6 +167,7 @@ data WebDriverException
       }
   deriving (Eq, Show, Ord, Generic)
 
+instance ToJSON WebDriverException
 data JSONEncodeException = MkJSONEncodeException
   { message :: Text,
     responseText :: Text
@@ -173,6 +175,8 @@ data JSONEncodeException = MkJSONEncodeException
   deriving (Show, Eq, Ord, Generic)
 
 instance FromJSON JSONEncodeException
+
+instance ToJSON JSONEncodeException
 
 instance Exception WebDriverException where
   displayException :: WebDriverException -> String

@@ -4,7 +4,7 @@ module WebDriverPreCore.Extended.HTTP.Locate
     LocateActions (..),
     SingletonCardinality (..),
     WDTrace (..),
-    ShadowRootLocateException(..),
+    ShadowRootLocateException (..),
     locate,
     locateFromElement,
     locateAll,
@@ -27,7 +27,23 @@ import Data.Text qualified as T
 import GHC.Generics (Generic)
 import GHC.Stack (HasCallStack)
 import WebDriverPreCore.Extended.Common.Locatable (Locatable (..), ShadowLocatable (..), ShadowLocatableParam (..))
-import WebDriverPreCore.Extended.Common.Locate (CompoundLocator, DisplayedCheck (..), HttpLoc (..), LeafCardinality (..), LocateException (..), Locator, PartialLocateException, RoleLocator (..), SingletonCardinality (..), addLocToException, displayedJS, filterDisplayed, filterDisplayedForSingleton, shouldRunDisplayedCheck, xPathRelativePrefix)
+import WebDriverPreCore.Extended.Common.Locate
+  ( CompoundLocator,
+    DisplayedCheck (..),
+    HttpLoc (..),
+    LeafCardinality (..),
+    LocateException (..),
+    Locator,
+    PartialLocateException,
+    RoleLocator (..),
+    SingletonCardinality (..),
+    addLocToException,
+    displayedJS,
+    filterDisplayed,
+    filterDisplayedForSingleton,
+    shouldRunDisplayedCheck,
+    xPathRelativePrefix,
+  )
 import WebDriverPreCore.Extended.Common.Locate qualified as LI
 import WebDriverPreCore.HTTP.Protocol as HTTPP (ElementId, Script (..), Selector (..), ShadowRootElementId, WebDriverException)
 import WebDriverPreCore.Utils.Utils (bindRight, txt)
@@ -44,7 +60,7 @@ data WDTrace
       }
   | PrepareFailed
       { loc :: Locator,
-        error :: LI.InvalidLocator
+        error :: LocateException
       }
   | JSDisplayedCheck
       { beforeCheck :: [ElementId],
@@ -203,15 +219,16 @@ runHttpAction actions@MkLocateActions {catch} opts mRootId locateAction loc = do
   case LI.transformHttp p.defaultLoc loc of
     -- log failure if transformation failed
     Left err -> do
-      p.trace (PrepareFailed loc err)
-      pure $ Left (InvalidLocator err)
+      p.trace $ PrepareFailed loc err
+      pure $ Left err
     -- run locator if transformation succeeded
     Right compoundLoc -> do
       p.trace (Prepared loc compoundLoc)
       catch
-        (catch
-          (bimap (addLocToException loc) id <$> locateAction p compoundLoc)
-          (pure . Left . addLocToException loc . DriverException))
+        ( catch
+            (bimap (addLocToException loc) id <$> locateAction p compoundLoc)
+            (pure . Left . addLocToException loc . DriverException)
+        )
         (pure . Left . addLocToException loc . DriverException)
 
 setBaseElement :: Maybe Root -> LocParams m -> LocParams m
