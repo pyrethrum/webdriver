@@ -271,7 +271,7 @@ test_parent_infix_precedence =
 
 
 
-chkTransformedHttpLoc :: Text -> Either InvalidLocator (CompoundLocator HttpLoc) -> Locator -> TestTree
+chkTransformedHttpLoc :: Text -> Either LocateException (CompoundLocator HttpLoc) -> Locator -> TestTree
 chkTransformedHttpLoc message expected originalLoc =
   testCase (unpack message) $ transformHttp ID originalLoc @?= expected
 
@@ -372,7 +372,9 @@ test_contradictory_tags_nested_all =
           }
         
     transformBiDi ID loc & either
-      (\(MkInvalidLocator _ msg) -> "Contradictory tags" `T.isInfixOf` msg @? "Expected contradictory tags error")
+      (\case
+          InvalidLocator {description = msg} -> "Contradictory tags" `T.isInfixOf` msg @? "Expected contradictory tags error"
+          other -> assertFailure $ "Expected InvalidLocator (contradictory tags error), got: " <> show other)
       (\_ -> assertFailure "Expected Left (contradictory tags error), got Right")
 
 -- >>> _eval test_contradictory_tags_siingleton_nested_any
@@ -386,7 +388,9 @@ test_contradictory_tags_siingleton_nested_any =
           }
         
     transformHttp ID loc & either
-      (\(MkInvalidLocator _ msg) -> "Contradictory tags" `T.isInfixOf` msg @? "Expected contradictory tags error")
+      (\case
+          InvalidLocator {description = msg} -> "Contradictory tags" `T.isInfixOf` msg @? "Expected contradictory tags error"
+          other -> assertFailure $ "Expected InvalidLocator (contradictory tags error), got: " <> show other)
       (\_ -> assertFailure "Expected Left (contradictory tags errtransformBiDior), got Right")
 
 -- >>> _eval test_noncontradictory_tags_nested_any
@@ -399,7 +403,7 @@ test_noncontradictory_tags_nested_any =
             [ Any { elms = Any { elms = Any { elms = Tag "False" :| [AllElms] } :| [] } :| [] } ]
           }   
     transformBiDi ID loc & either
-      (\(MkInvalidLocator _ msg) -> assertFailure $ "Expected Right, got Left with message: " <> unpack msg)
+      (\other -> assertFailure $ "Expected Right, got Left: " <> show other)
       (\_ -> pure ())
 
 -- >>> _eval test_contradictory_tags_nested_all
@@ -412,7 +416,7 @@ test_noncontradictory_tags_simple_nested_any =
             [ Any { elms = Tag "False" :| [AllElms] }  ]
           }   
     transformHttp ID loc & either
-      (\(MkInvalidLocator _ msg) -> assertFailure $ "Expected Right, got Left with message: " <> unpack msg)
+      (\other -> assertFailure $ "Expected Right, got Left: " <> show other)
       (\_ -> pure ())
 
 

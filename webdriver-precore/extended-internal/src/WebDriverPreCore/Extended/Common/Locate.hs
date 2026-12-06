@@ -79,6 +79,8 @@ data LocateException
 
 instance ToJSON LocateException
 
+instance FromJSON LocateException
+
 type PartialLocateException = Locator -> LocateException
 
 addLocToException :: Locator -> PartialLocateException -> LocateException

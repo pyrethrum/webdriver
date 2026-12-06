@@ -168,6 +168,8 @@ data WebDriverException
   deriving (Eq, Show, Ord, Generic)
 
 instance ToJSON WebDriverException
+
+instance FromJSON WebDriverException
 data JSONEncodeException = MkJSONEncodeException
   { message :: Text,
     responseText :: Text

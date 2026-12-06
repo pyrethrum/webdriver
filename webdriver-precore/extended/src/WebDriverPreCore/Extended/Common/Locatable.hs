@@ -9,10 +9,10 @@ import Data.Text (Text)
 import WebDriverPreCore.Extended.Common.Locate (LocateException, Locator)
 import WebDriverPreCore.HTTP.Protocol (ElementId, ShadowRootElementId)
 
-class Locatable a r where
-  applyLocate :: (Monad m) => (Text -> Locator) -> (Locator -> m (Either LocateException r)) -> a -> m (Either LocateException r)
+class Locatable l r where
+  applyLocate :: (Monad m) => (Text -> Locator) -> (Locator -> m (Either LocateException r)) -> l -> m (Either LocateException r)
 
--- HTTP element locatable instances
+-- HTTP element singleton locatable instances (locate)
 instance Locatable Text ElementId where
   applyLocate :: (Text -> Locator) -> (Locator -> m (Either LocateException ElementId)) -> Text -> m (Either LocateException ElementId)
   applyLocate defaultLoc locateFn = locateFn . defaultLoc
@@ -24,6 +24,15 @@ instance Locatable Locator ElementId where
 instance Locatable ElementId ElementId where
   applyLocate :: (Monad m) => (Text -> Locator) -> (Locator -> m (Either LocateException ElementId)) -> ElementId -> m (Either LocateException ElementId)
   applyLocate _defaultLoc _locateFn = pure . Right
+
+-- HTTP element multiple locatable instances
+instance Locatable Text [ElementId] where
+  applyLocate :: (Text -> Locator) -> (Locator -> m (Either LocateException [ElementId])) -> Text -> m (Either LocateException [ElementId])
+  applyLocate defaultLoc locateAllFn = locateAllFn . defaultLoc
+
+instance Locatable Locator [ElementId] where
+  applyLocate :: (Text -> Locator) -> (Locator -> m (Either LocateException [ElementId])) -> Locator -> m (Either LocateException [ElementId])
+  applyLocate _defaultLoc locateAllFn = locateAllFn
 
 data ShadowLocatableParam
   = Locator Locator
