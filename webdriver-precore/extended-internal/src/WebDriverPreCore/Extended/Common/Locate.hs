@@ -53,10 +53,24 @@ import Data.Word (Word8)
 import GHC.Generics (Generic)
 import GHC.Stack (HasCallStack)
 import WebDriverPreCore.BiDi.Protocol (BrowsingContext)
+import WebDriverPreCore.HTTP.Protocol ( ElementId )
 import WebDriverPreCore.Error (WebDriverException)
 import WebDriverPreCore.Utils.Utils (txt)
 import Prelude
 import Prelude qualified as P
+
+
+
+
+
+data DriverTarget
+  = Locator Locator
+  | ElementId ElementId
+  deriving (Show, Eq, Generic)
+
+instance ToJSON DriverTarget
+
+instance FromJSON DriverTarget
 
 data LocateException
   = AmbiguousLocator
@@ -107,7 +121,7 @@ runLoc ::
 runLoc catch locAction loc =
   catch
     (Right <$> locAction loc)
-    (pure . Left . DriverException)
+    (pure . Left . \e -> DriverException e . Locator)
 
 data LeafCardinality = FindFirst | FindAll deriving (Show, Eq, Generic)
 

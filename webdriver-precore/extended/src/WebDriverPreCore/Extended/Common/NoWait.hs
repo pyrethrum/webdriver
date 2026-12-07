@@ -6,7 +6,8 @@
 module WebDriverPreCore.Extended.Common.NoWait
   ( ElmActionHandles (..),
     ActionException (..),
-    runLocElmAction
+    DriverTarget (..),
+    runLocElmAction,
   )
 where
 
@@ -17,15 +18,21 @@ import WebDriverPreCore.Error (WebDriverException)
 import WebDriverPreCore.Extended.Common.Locatable (Locatable (..))
 import WebDriverPreCore.Extended.Common.Locate (LocateException, Locator)
 import WebDriverPreCore.Extended.Common.Locate qualified as L
+import WebDriverPreCore.Extended.HTTP.Base.Protocol (ElementId)
 import WebDriverPreCore.Utils.Utils (bindRight')
 
--- ActionException extends LocateException 
+-- ActionException extends LocateException
 fromLocateException :: LocateException -> ActionException
 fromLocateException = \case
   L.AmbiguousLocator d l -> AmbiguousLocator d l
   L.ElementNotFound d l -> ElementNotFound d l
   L.InvalidLocator d l -> InvalidLocator d l
-  L.DriverException e l -> DriverException e l
+  L.DriverException e l -> DriverException e $ Locator l
+
+data DriverTarget
+  = Locator Locator
+  | ElementId ElementId
+  deriving (Show, Eq)
 
 data ActionException
   = AmbiguousLocator
@@ -42,7 +49,7 @@ data ActionException
       }
   | DriverException
       { driverException :: WebDriverException,
-        locator :: Locator
+        driverTarget :: DriverTarget
       }
   | UnknownException SomeException
   deriving (Show)

@@ -16,7 +16,8 @@ import Effectful.Reader.Static (Reader, ask)
 import WebDriver.Effectful.HTTP.Base.Actions
 import WebDriver.Effectful.HTTP.Base.Effect (WebDriver)
 import WebDriver.Effectful.Logger.Effect (Logger, logDebug)
-import WebDriverPreCore.Extended.Common.Locatable (Locatable, applyLocate)
+import WebDriverPreCore.Extended.Common.Locatable (Locatable)
+import WebDriverPreCore.Extended.Common.Locatable qualified as L
 import WebDriverPreCore.Extended.Common.Locate (Locator)
 import WebDriverPreCore.Extended.Common.NoWait (ActionException (..))
 import WebDriverPreCore.Extended.Common.NoWait qualified as CNW
@@ -24,7 +25,7 @@ import WebDriverPreCore.Extended.HTTP.Locate
   ( ExtendedRoleLocateSingleton (..),
     LocateActions (..),
     LocateOpts (..),
-    ShadowRootLocateException (..),
+    LocateException (..),
     SingletonCardinality (..),
   )
 import WebDriverPreCore.Extended.HTTP.Locate qualified as HL
@@ -87,36 +88,35 @@ elmActions MkLocateOpts {mkDefaultLoc} =
       trace = logDebug . txt
     }
 
-locAction :: forall es r loc. (Locatable loc ElementId, Error ActionException :> es, Reader LocateOpts :> es, WebDriver :> es, Logger :> es) => (ElementId -> Eff es r) -> loc -> Eff es r
-locAction action loc = do
-  opts <- ask
+applyLocate' :: forall loc es r. (Locatable loc r, WebDriver :> es, Logger :> es) => (LocateActions (Eff es) -> LocateOpts -> Locator -> Eff es (Either LocateException r)) -> LocateOpts -> loc -> Eff es (Either LocateException r)
+applyLocate' locFn opts loc = L.applyLocate opts.mkDefaultLoc (locFn locActions opts) loc
+
+applyLocate :: forall loc es r. (Locatable loc r, WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => (LocateActions (Eff es) -> LocateOpts -> Locator -> Eff es (Either LocateException r)) -> loc -> Eff es (Either LocateException r)
+applyLocate locFn loc = ask @LocateOpts >>= \opts -> applyLocate' locFn opts loc
+
+locAction' :: forall es r loc. (Locatable loc ElementId, Error ActionException :> es, Reader LocateOpts :> es, WebDriver :> es, Logger :> es) => LocateOpts -> (ElementId -> Eff es r) -> loc -> Eff es r
+locAction' opts action loc = do
   ethRslt <- CNW.runLocElmAction (elmActions opts) (fmap Right . action) loc
   either throwError pure ethRslt
 
+locAction :: forall es r loc. (Locatable loc ElementId, Error ActionException :> es, Reader LocateOpts :> es, WebDriver :> es, Logger :> es) => (ElementId -> Eff es r) -> loc -> Eff es r
+locAction action loc = ask >>= \opts -> locAction' opts action loc
+
 -- | Locate an element, returning it or the locate error.
 locate :: forall loc es. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => loc -> Eff es (Either LocateException ElementId)
-locate loc = do
-  opts <- ask @LocateOpts
-  applyLocate opts.mkDefaultLoc (HL.locate locActions opts) loc
+locate = applyLocate HL.locate
 
 -- | Locate an element, returning it or the locate error.
 locateFromElm :: forall loc es. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => ElementId -> loc -> Eff es (Either LocateException ElementId)
-locateFromElm el loc = do
-  opts <- ask @LocateOpts
-  applyLocate opts.mkDefaultLoc (HL.locateFromElement locActions opts el) loc
+locateFromElm el loc = applyLocate (\la opts -> HL.locateFromElement la opts el) loc
 
 -- | Locate an element, returning it or the locate error.
 locateAll :: forall loc es. (Locatable loc [ElementId], WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => loc -> Eff es (Either LocateException [ElementId])
-locateAll loc = do
-  opts <- ask @LocateOpts
-  applyLocate opts.mkDefaultLoc (HL.locateAll locActions opts) loc
+locateAll = applyLocate HL.locateAll
 
 -- | Locate an element, returning it or the locate error.
 locateAllFromElm :: forall loc es. (Locatable loc [ElementId], WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => ElementId -> loc -> Eff es (Either LocateException [ElementId])
-locateAllFromElm el loc = do
-  opts <- ask @LocateOpts
-  applyLocate opts.mkDefaultLoc (HL.locateAllFromElement locActions opts el) loc
-
+locateAllFromElm el loc = applyLocate (\la opts -> HL.locateAllFromElement la opts el) loc
 
 -- https://hackage-content.haskell.org/package/base-4.22.0.0/docs/Control-Exception.html#g:2
 shadowRoot :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => loc -> Eff es (Either ActionException ShadowRootElementId)
@@ -125,13 +125,13 @@ shadowRoot shadowLoc = do
   CNW.runLocElmAction (elmActions opts) (fmap Right . pure) shadowLoc
     >>= bindRight (fmap Right . getElementShadowRoot)
 
--- locateFromShadowElement :: forall es. (WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => Locator -> Locator -> Eff es (Either ShadowRootLocateException ElementId)
--- locateFromShadowElement shadowLoc loc = do
---   opts <- ask @LocateOpts
---   shadowRoot shadowLoc
---     >>= bindRight \sroot -> HL.locateFromShadowElement locActions opts sroot loc
+locateFromShadowElement :: forall es. (WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => Locator -> Locator -> Eff es (Either ActionException ElementId)
+locateFromShadowElement shadowLoc loc = do
+  opts <- ask @LocateOpts
+  shadowRoot shadowLoc
+    >>= bindRight \sroot -> HL.locateFromShadowElement locActions opts sroot loc
 
--- locateAllFromShadowElement :: forall es. (WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => Locator -> Locator -> Eff es (Either ShadowRootLocateException [ElementId])
+-- locateAllFromShadowElement :: forall es. (WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => Locator -> Locator -> Eff es (Either LocateException [ElementId])
 -- locateAllFromShadowElement shadowLoc loc = do
 --   opts <- ask @LocateOpts
 --   shadowRoot shadowLoc
