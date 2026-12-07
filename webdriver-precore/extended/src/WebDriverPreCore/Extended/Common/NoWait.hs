@@ -29,6 +29,8 @@ fromLocateException = \case
   L.InvalidLocator d l -> InvalidLocator d l
   L.DriverException e l -> DriverException e $ Locator l
 
+
+-- TODO MOVE THESE TO PROTOCOL SPECIFIC MODULES
 data DriverTarget
   = Locator Locator
   | ElementId ElementId

@@ -125,11 +125,11 @@ shadowRoot shadowLoc = do
   CNW.runLocElmAction (elmActions opts) (fmap Right . pure) shadowLoc
     >>= bindRight (fmap Right . getElementShadowRoot)
 
-locateFromShadowElement :: forall es. (WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => Locator -> Locator -> Eff es (Either ActionException ElementId)
-locateFromShadowElement shadowLoc loc = do
-  opts <- ask @LocateOpts
-  shadowRoot shadowLoc
-    >>= bindRight \sroot -> HL.locateFromShadowElement locActions opts sroot loc
+-- locateFromShadowElement :: forall es. (WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => Locator -> Locator -> Eff es (Either ActionException ElementId)
+-- locateFromShadowElement shadowLoc loc = do
+--   opts <- ask @LocateOpts
+--   shadowRoot shadowLoc
+--     >>= bindRight \sroot -> HL.locateFromShadowElement locActions opts sroot loc
 
 -- locateAllFromShadowElement :: forall es. (WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => Locator -> Locator -> Eff es (Either LocateException [ElementId])
 -- locateAllFromShadowElement shadowLoc loc = do

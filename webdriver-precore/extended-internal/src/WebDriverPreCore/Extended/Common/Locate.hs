@@ -121,7 +121,7 @@ runLoc ::
 runLoc catch locAction loc =
   catch
     (Right <$> locAction loc)
-    (pure . Left . \e -> DriverException e . Locator)
+    (pure . Left .  DriverException)
 
 data LeafCardinality = FindFirst | FindAll deriving (Show, Eq, Generic)
 

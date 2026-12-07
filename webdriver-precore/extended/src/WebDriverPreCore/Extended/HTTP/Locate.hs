@@ -218,7 +218,7 @@ runHttpAction ::
   LocateOpts ->
   -- | root element
   Maybe Root ->
-  (LocParams m -> CompoundLocator HttpLoc -> m [ElementId]) ->
+  (LocParams m -> CompoundLocator HttpLoc -> m (Either PartialLocateException [ElementId])) ->
   Locator ->
   m (Either LocateException [ElementId])
 runHttpAction actions@MkLocateActions {catch} opts mRootId locateAction loc = do
@@ -227,11 +227,16 @@ runHttpAction actions@MkLocateActions {catch} opts mRootId locateAction loc = do
     -- log failure if transformation failed
     Left err -> do
       p.trace (PrepareFailed loc err)
-      pure $ Left (InvalidLocator err)
+      pure $ Left err
     -- run locator if transformation succeeded
     Right compoundLoc -> do
       p.trace (Prepared loc compoundLoc)
-      first (addLocToException loc) <$> runLoc catch (locateAction p) compoundLoc
+      catch
+        ( catch
+            (bimap (addLocToException loc) id <$> locateAction p compoundLoc)
+            (pure . Left . addLocToException loc . DriverException)
+        )
+        (pure . Left . addLocToException loc . DriverException)
       
 setBaseElement :: Maybe Root -> LocParams m -> LocParams m
 setBaseElement mRootId act@MkLocParams {..} =
