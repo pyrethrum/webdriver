@@ -1,3 +1,9 @@
+# webdriver-precore-0.3.0.5 (2026-12-13)
+
+- Fix tests 
+  - New firefox capabilities - change failure expectation
+  - Fix external link - breaking demo 
+
 # webdriver-test-0.3.0.4 (2026-07-24)
 
 - Hackage upload fix — no change.
