@@ -97,6 +97,9 @@ Uploads the source tarball and generated docs to the Hackage **candidate** area 
 
 ```bash
 cd webdriver-precore
+```
+
+```bash
 bash ../dev/upload-package.sh
 ```
 
@@ -112,6 +115,9 @@ Publishes the package (source tarball and docs) directly to Hackage:
 
 ```bash
 cd webdriver-precore
+```
+
+```bash
 bash ../dev/release-package-upload.sh
 ```
 
