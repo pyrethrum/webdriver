@@ -1,4 +1,4 @@
-# webdriver-precore-0.3.0.5 (2026-12-12)
+# webdriver-precore-0.3.0.5 (2026-12-13)
 
 - **`bump version bounds`** — Aeson
 
