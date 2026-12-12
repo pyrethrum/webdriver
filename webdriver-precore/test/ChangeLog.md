@@ -1,3 +1,7 @@
+# webdriver-precore-0.3.0.6 (2026-12-13)
+
+- Add missing ChangLog entries
+  
 # webdriver-precore-0.3.0.5 (2026-12-13)
 
 - Fix tests 
