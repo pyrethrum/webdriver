@@ -151,6 +151,7 @@ demoForwardBackRefresh =
       logM "title" $ getTitle sesId
 
 -- >>> runDemo documentationDemo
+-- Using debug local config
 documentationDemo :: HttpDemo
 documentationDemo =
   sessionDemo "forward back refresh - external doc demo" action
@@ -159,7 +160,7 @@ documentationDemo =
     action sesId MkDemoActions {..} MkHttpActions {..} = do
       navigateTo sesId $ MkUrl "https://the-internet.herokuapp.com/"
 
-      link <- findElement sesId $ CSS "#content > ul:nth-child(4) > li:nth-child(6) > a:nth-child(1)"
+      link <- findElement sesId $ CSS "a[href=\"/checkboxes\"]"
       elementClick sesId link
 
       logShowM "current url" $ getCurrentUrl sesId

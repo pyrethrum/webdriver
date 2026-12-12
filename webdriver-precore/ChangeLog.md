@@ -1,3 +1,7 @@
+# webdriver-precore-0.3.0.5 (2026-12-13)
+
+- **`bump version bounds`** — Aeson
+
 # webdriver-precore-0.3.0.4 (2026-07-24)
 
 - Hackage upload fix — no change.

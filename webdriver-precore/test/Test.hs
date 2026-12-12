@@ -225,9 +225,12 @@ bidiDemos cfg =
                   unknownCommand [Firefox', Chrome']
                     -- since https://www.w3.org/TR/2026/WD-webdriver-bidi-20260629
                     BrowsingContext.browsingContextSetBypassCSPDemo,
-                  unknownCommand [Firefox', Chrome']
+                  unknownCommand [Chrome']
                     -- since https://www.w3.org/TR/2026/WD-webdriver-bidi-20260629
                     BrowsingContext.browsingContextScreencastDemo,
+                  unknownCommand [Chrome']
+                    -- since https://www.w3.org/TR/2026/WD-webdriver-bidi-20260629
+                    (expectFail [Firefox'] "The audio track is not supported" BrowsingContext.browsingContextScreencastAudioDemo),
                   BiDiError.errorDemo
                   -- TODO: WHEN NEW DRIVERS ADDED make conditional - hangs in firefox
                   -- , BrowsingContext.browsingContextSetViewportResetDemo

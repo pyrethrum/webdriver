@@ -14,7 +14,7 @@ debugConfig =
         Firefox
           { headless = False,
             -- profilePath = Just "[YOUR FIREFOX PROFILE PATH HERE]"
-            profilePath = None
+            profilePath = Nothing
           },
       logging = True,
       httpUrl = "127.0.0.1",

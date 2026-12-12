@@ -26,6 +26,21 @@ ubuntu:25.04
 ## Build & Push Scripts
 
 <details>
+<summary><strong>all</strong></summary>
+
+Build (all containers in dependency order):
+```bash
+bash docker-build-all.sh
+```
+
+Push (all containers; prompts for credentials once):
+```bash
+bash docker-push-all.sh
+```
+
+</details>
+
+<details>
 <summary><strong>dockerfile-haskell</strong></summary>
 
 Build:

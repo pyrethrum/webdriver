@@ -1,7 +1,7 @@
 cabal-version: 2.4
 
 name:           webdriver-precore
-version:        0.3.0.4
+version:        0.3.0.5
 homepage:       https://github.com/pyrethrum/webdriver-precore#readme
 bug-reports:    https://github.com/pyrethrum/webdriver-precore/issues
 author:         John Walker, Adrian Glouftsis
@@ -167,7 +167,7 @@ library
   hs-source-dirs: src
   build-depends:
     utils-internal,
-    aeson         >=1.4   && <2.3, 
+    aeson         >=1.4   && <2.5, 
     base          >=4.16  && <5,
     bytestring    >=0.10  && <0.12.3,
     text          >=2.1   && <2.2,
@@ -211,6 +211,7 @@ test-suite test
     , raw-strings-qq
     , req
     , tasty
+    , tasty-falsify
     , tasty-hunit
     , time
     , text
