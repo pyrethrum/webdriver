@@ -1,20 +1,20 @@
-# webdriver-precore-0.3.0.6 (2026-12-13)
+# [webdriver-precore-0.3.0.6 (2026-12-13)](https://hackage.haskell.org/package/webdriver-precore-0.3.0.6)
 
 - Add missing ChangLog entries
 
-# webdriver-precore-0.3.0.5 (2026-12-13)
+# [webdriver-precore-0.3.0.5 (2026-12-13)](https://hackage.haskell.org/package/webdriver-precore-0.3.0.5)
 
 - **`bump version bounds`** — Aeson
 
-# webdriver-precore-0.3.0.4 (2026-07-24)
+# [webdriver-precore-0.3.0.4 (2026-07-24)](https://hackage.haskell.org/package/webdriver-precore-0.3.0.4)
 
 - Hackage upload fix — no change.
 
-# webdriver-precore-0.3.0.3 (2026-07-24)
+# [webdriver-precore-0.3.0.3 (2026-07-24)](https://hackage.haskell.org/package/webdriver-precore-0.3.0.3)
 
 - Hackage upload fix — no change.
 
-# webdriver-precore-0.3.0.2 (2026-07-24)
+# [webdriver-precore-0.3.0.2 (2026-07-24)](https://hackage.haskell.org/package/webdriver-precore-0.3.0.2)
 
 ## HTTP Spec Update
 
@@ -45,7 +45,7 @@ Updated to [W3C WebDriver BiDi Working Draft of 29 June 2026](https://www.w3.org
 - Spec reference URLs and dates updated throughout BiDi source files.
 - CPP flag `BiDiSpecURL` updated to point to 29 June 2026 Working Draft.
 
-# webdriver-precore-0.2.0.1 (2026-01-17)
+# [webdriver-precore-0.2.0.1 (2026-01-17)](https://hackage.haskell.org/package/webdriver-precore-0.2.0.1)
 
 ## Breaking Changes
 
@@ -169,27 +169,27 @@ See `WebDriverPreCore.BiDi.API` for commands and `WebDriverPreCore.BiDi.Protocol
 
 See [test directory](https://github.com/pyrethrum/webdriver/tree/main/webdriver-precore/test) for HTTP and BiDi usage examples
 
-# webdriver-precore-0.1.0.2 (2025-05-17)
+# [webdriver-precore-0.1.0.2 (2025-05-17)](https://hackage.haskell.org/package/webdriver-precore-0.1.0.2)
 
 Fix Hackage build failure (ghc-9.8.4)
 
-# webdriver-precore-0.1.0.1 (2025-04-28)
+# [webdriver-precore-0.1.0.1 (2025-04-28)](https://hackage.haskell.org/package/webdriver-precore-0.1.0.1)
 
 README update - Stackage badge
 
-# webdriver-precore-0.1.0.0 (2025-04-27)
+# [webdriver-precore-0.1.0.0 (2025-04-27)](https://hackage.haskell.org/package/webdriver-precore-0.1.0.0)
 
 Downgrade `cabal-version:` from  `3.12` => `3.8` for Stackage compatibility
 
-# webdriver-precore-0.0.0.4 (2025-04-21)
+# [webdriver-precore-0.0.0.4 (2025-04-21)](https://hackage.haskell.org/package/webdriver-precore-0.0.0.4)
 
 Fix another typo (bad repo examples link)
 
-# webdriver-precore-0.0.0.3 (2025-04-21)
+# [webdriver-precore-0.0.0.3 (2025-04-21)](https://hackage.haskell.org/package/webdriver-precore-0.0.0.3)
 
 A few documentation typos and bump version of Vector dependencies
 
-# webdriver-precore-0.0.0.2 (2025-04-21)
+# [webdriver-precore-0.0.0.2 (2025-04-21)](https://hackage.haskell.org/package/webdriver-precore-0.0.0.2)
 
 The initial release of this library.
 
