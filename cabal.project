@@ -1,4 +1,4 @@
-import: stackage-nightly-2026-07-23-cabal.config
+import: stackage-nightly-2026-12-12-cabal.config
 -- stackage-nightly-2026-07-12-cabal.config
 -- https://www.stackage.org/nightly-2026-07-12/cabal.config
 
