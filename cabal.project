@@ -1,5 +1,6 @@
-import: stackage-nightly-2026-07-23-cabal.config
-  -- https://www.stackage.org/nightly-2026-02-05/cabal.config - Modified
+import: stackage-nightly-2026-12-12-cabal.config
+-- stackage-nightly-2026-07-12-cabal.config
+-- https://www.stackage.org/nightly-2026-07-12/cabal.config
 
 -- Allow newer versions to resolve dependency conflicts
 -- GHC 9.14.1 ships with base-4.22, containers-0.8, template-haskell-2.24,

@@ -9,6 +9,17 @@
 - `demoGetElementAttributeJust`: asserts `getElementAttribute`/`getElementProperty` return `Just` for a present attribute/property
 - `demoGetElementAttributeNothing`: asserts `getElementAttribute`/`getElementProperty` return `Nothing` for an absent attribute/property
 - New test fixture `attributeTest.html` with `<input id="value-input" value="Hello">` and `<div id="no-value">`
+
+# webdriver-precore-0.3.0.6 (2026-12-13)
+
+- Add missing ChangLog entries
+  
+# webdriver-precore-0.3.0.5 (2026-12-13)
+
+- Fix tests 
+  - New firefox capabilities - change failure expectation
+  - Fix external link - breaking demo 
+
 # webdriver-test-0.3.0.4 (2026-07-24)
 
 - Hackage upload fix — no change.

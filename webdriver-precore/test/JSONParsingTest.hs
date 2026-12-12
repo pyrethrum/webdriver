@@ -1,3 +1,5 @@
+{-# LANGUAGE CPP #-}
+
 module JSONParsingTest where
 
 import Data.Aeson (Result (Success), ToJSON (toJSON), Value (..), decode, encode, fromJSON)
@@ -16,8 +18,22 @@ import Test.Falsify.Generator as G
     list,
   )
 import Test.Falsify.Predicate (dot, expect, fn, (.$))
+#if MIN_VERSION_falsify(0,4,0)
+import Test.Falsify.Range as R (enum, inclusive)
+#define between inclusive
+#else
 import Test.Falsify.Range as R (between, enum)
+#endif
 import Test.Tasty (TestTree)
+#if MIN_VERSION_falsify(0,4,0)
+import Test.Falsify (Property, assert, gen, info)
+import Test.Tasty.Falsify
+  ( ExpectFailure (DontExpectFailure),
+    TestOptions (..),
+    Verbose (Verbose),
+    testPropertyWith,
+  )
+#else
 import Test.Tasty.Falsify
   ( ExpectFailure (DontExpectFailure),
     Property,
@@ -28,6 +44,7 @@ import Test.Tasty.Falsify
     info,
     testPropertyWith,
   )
+#endif
 import Test.Tasty.HUnit (Assertion, (@=?))
 import Text.Show.Pretty (ppShow)
 import WebDriverPreCore.HTTP.Protocol

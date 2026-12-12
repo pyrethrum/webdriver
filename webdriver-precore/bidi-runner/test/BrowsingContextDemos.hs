@@ -1096,13 +1096,45 @@ browsingContextScreencastDemo =
                   height = Just $ MkJSUInt 720,
                   frameRate = Just $ MkJSUInt 30
                 },
-              audio = Just True
+              audio = Nothing
             }
       MkStartScreencastResult {screencast = screencastId2, path = path2} <- browsingContextStartScreencast customScreencast
-      logShow "Screencast started - 1280x720@30fps with audio" (screencastId2, path2)
+      logShow "Screencast started - 1280x720@30fps" (screencastId2, path2)
       pause
 
       logTxt "Stop custom screencast"
       MkStopScreencastResult {path = stopPath2, error = stopError2} <- browsingContextStopScreencast $ MkStopScreencast {screencast = screencastId2}
       logShow "Custom screencast stopped" (stopPath2, stopError2)
+      pause
+
+-- >>> runDemo browsingContextScreencastAudioDemo
+-- *** Exception: BiDIError (ProtocolException {error = UnsupportedOperation, description = "Indicates that a command that should have executed properly cannot be supported for some reason", message = "The audio track is not supported", stacktrace = Nothing, errorData = Nothing, response = Object (fromList [("error",String "unsupported operation"),("id",Number 5.0),("message",String "The audio track is not supported"),("type",String "error")])})
+browsingContextScreencastAudioDemo :: BiDiDemo
+browsingContextScreencastAudioDemo =
+  demo "Browsing Context - Start Screencast with Audio - since https://www.w3.org/TR/2026/WD-webdriver-bidi-20260629" action
+  where
+    action :: DemoActions -> BiDiActions -> IO ()
+    action utils@MkDemoActions {..} bidi@MkBiDiActions {..} = do
+      bc <- rootContext utils bidi
+
+      contentPage <- contentPageUrl
+      logTxt "Navigate to content page for screencast recording"
+      navResult <- browsingContextNavigate $ MkNavigate {context = bc, url = contentPage, wait = Just Complete}
+      logShow "Navigation result" navResult
+      pause
+
+      logTxt "Test 1: Start screencast with audio track"
+      let screencastParams = MkStartScreencast
+            { context = bc,
+              mimeType = Nothing,
+              video = Nothing,
+              audio = Just True
+            }
+      MkStartScreencastResult {screencast = screencastId, path = path} <- browsingContextStartScreencast screencastParams
+      logShow "Screencast started with audio" (screencastId, path)
+      pause
+
+      logTxt "Stop screencast and retrieve recording"
+      MkStopScreencastResult {path = stopPath, error = stopError} <- browsingContextStopScreencast $ MkStopScreencast {screencast = screencastId}
+      logShow "Screencast stopped" (stopPath, stopError)
       pause
