@@ -1113,8 +1113,8 @@ browsingContextScreencastAudioDemo :: BiDiDemo
 browsingContextScreencastAudioDemo =
   demo "Browsing Context - Start Screencast with Audio - since https://www.w3.org/TR/2026/WD-webdriver-bidi-20260629" action
   where
-    action :: DemoActions -> BiDiActions -> IO ()
-    action utils@MkDemoActions {..} bidi@MkBiDiActions {..} = do
+    action :: DemoActions -> Actions -> IO ()
+    action utils@MkDemoActions {..} bidi@MkActions {..} = do
       bc <- rootContext utils bidi
 
       contentPage <- contentPageUrl

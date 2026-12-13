@@ -4,12 +4,13 @@ import Data.List.NonEmpty (NonEmpty (..))
 import Data.Text (Text, pack, unpack, replace)
 import Data.Text qualified as T
 import System.Environment (withArgs)
-import Test.Falsify.Generator as G (Gen, frequency, integral)
+import Test.Falsify (Gen, assert, gen, info)
+import Test.Falsify.Generator qualified as G
+import Test.Falsify.Generator (frequency)
 import Test.Falsify.Predicate (satisfies, (.$))
-import Test.Falsify.Range as R (between)
+import Test.Falsify.Range qualified as R
 import Test.Tasty (TestTree, defaultMain, testGroup)
-import Test.Tasty.Falsify (ExpectFailure (DontExpectFailure), TestOptions (..), Verbose (..), gen, info, testPropertyWith)
-import Test.Tasty.Falsify qualified as F
+import Test.Tasty.Falsify (ExpectFailure (DontExpectFailure), TestOptions (..), Verbose (..), testPropertyWith)
 import Test.Tasty.HUnit (testCase, (@?=), (@?), assertFailure)
 import WebDriverPreCore.Utils.Utils (txt)
 import WebDriverPreCore.Extended.BiDi.Base.Protocol (BrowsingContext (..))
@@ -204,7 +205,7 @@ genNonEmptyLocators :: Gen Locator -> Int -> Int -> Gen (NonEmpty Locator)
 genNonEmptyLocators genSingleton depth remainingNodes = do
   -- Generate 1 to min(5, remainingNodes) locators
   let maxCount = min 5 (max 1 remainingNodes)
-  count <- G.integral $ R.between (1, maxCount)
+  count <- G.int $ R.inclusive (1, maxCount)
   let nodesPerLoc = max 1 (remainingNodes `div` count)
   case count of
     1 -> do
@@ -339,14 +340,14 @@ prop_simplification_merges_xpaths =
         info $ "Prepared simplified locator:\n" <> either show (unpack . txt) simpLoc
         info $ "Expected (unsimplified): " <> show expected
         info $ "Actual mock located (after simplified merged): " <> show (either (const True) (mockLocateBiDi True) simpLoc)
-        F.assert $ satisfies ("prepareSimplify preserves mockLocated", \l -> either (const True) (\rl -> mockLocateBiDi True rl == expected) l) .$ ("loc", simpLoc)
+        assert $ satisfies ("prepareSimplify preserves mockLocated", \l -> either (const True) (\rl -> mockLocateBiDi True rl == expected) l) .$ ("loc", simpLoc)
       HTTP -> do
         let simpLoc = transformHttp ID loc
         info $ "Original locator:\n" <> unpack (txt loc)
         info $ "Prepared simplified locator:\n" <> either show (unpack . txt) simpLoc
         info $ "Expected (unsimplified): " <> show expected
         info $ "Actual mock located (after simplified merged): " <> show (either (const True) (mockLocateHttp True) simpLoc)
-        F.assert $ satisfies ("prepareSimplify preserves mockLocated", \l -> either (const True) (\rl -> mockLocateHttp True rl == expected) l) .$ ("loc", simpLoc)
+        assert $ satisfies ("prepareSimplify preserves mockLocated", \l -> either (const True) (\rl -> mockLocateHttp True rl == expected) l) .$ ("loc", simpLoc)
 
 -- >>> _eval test_user_xpath_contains
 -- *** Exception: ExitSuccess
