@@ -509,6 +509,7 @@ test-suite test-effectful
   hs-source-dirs: effectful/test
   build-depends:
     falsify,
+    tasty-falsify,
     webdriver-precore:webdriver-precore,
     webdriver-precore:webdriver-precore-extended,
     webdriver-precore:webdriver-precore-extended-internal,

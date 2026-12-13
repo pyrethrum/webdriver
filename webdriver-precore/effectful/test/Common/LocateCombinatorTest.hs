@@ -22,16 +22,17 @@ import Data.Text (Text, unpack)
 import Data.Text qualified as T
 import Effectful (Eff, IOE, liftIO, (:>))
 import System.IO.Unsafe (unsafePerformIO)
-import Test.Falsify.Generator as G (Gen, frequency, integral)
-import Test.Falsify.Property (gen)
-import Test.Falsify.Range as R (between)
 import Test.Tasty (TestTree, inOrderTestGroup)
-import Test.Tasty.Falsify (ExpectFailure (DontExpectFailure), TestOptions (..), info, testFailed, testPropertyWith)
 import Test.Tasty.HUnit (testCase)
 import WebDriverPreCore.Common.Protocol (URL (..))
 import WebDriverPreCore.Extended.Locators (CaseSensitivity (..), Locator, MatchType (..), css, elmClass, elmClass', (&&&), (>>>), (|||))
 import WebDriverPreCore.Utils.Utils (txt)
 import Prelude
+import Test.Falsify (Gen, gen, info, testFailed)
+import Test.Falsify.Generator qualified as G
+import Test.Falsify.Generator (frequency)
+import Test.Falsify.Range qualified as R
+import Test.Tasty.Falsify (ExpectFailure (..), TestOptions (..), testPropertyWith)
 
 tests ::
   forall elm es.
@@ -446,7 +447,7 @@ genNode =
       childCount <-
         if budgetMax < budgetMin
           then pure 0
-          else G.integral $ R.between (budgetMin, budgetMax)
+          else G.int $ R.inclusive (budgetMin, budgetMax)
       let perChild = if childCount == 0 then 0 else max 1 (remaining `div` childCount)
       traverse (\childIndex -> genNodeAt (depth + 1) (mkChildAutoId parentAutoId childIndex) perChild) [1 .. childCount]
 
@@ -547,7 +548,7 @@ genSelection = genSelectionAtDepth 1 maxSelectionBudget
       childCount <-
         if budgetMax < budgetMin
           then pure 1
-          else G.integral $ R.between (budgetMin, budgetMax)
+          else G.int $ R.inclusive (budgetMin, budgetMax)
       let perChild = max 1 (remaining `div` childCount)
       firstSelection <- genSelectionAtDepth (depth + 1) perChild
       restSelections <- replicateM (childCount - 1) (genSelectionAtDepth (depth + 1) perChild)
