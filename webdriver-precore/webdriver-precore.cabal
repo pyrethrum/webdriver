@@ -422,6 +422,7 @@ test-suite test-extended
   other-modules:
     Internal.LocatorsTest
   build-depends:
+    tasty-falsify,
     webdriver-precore:webdriver-precore-extended,
     webdriver-precore:webdriver-precore-extended-internal
   default-language: Haskell2010
@@ -507,6 +508,7 @@ test-suite test-effectful
     HTTP.SimpleDemo
   hs-source-dirs: effectful/test
   build-depends:
+    falsify,
     webdriver-precore:webdriver-precore,
     webdriver-precore:webdriver-precore-extended,
     webdriver-precore:webdriver-precore-extended-internal,
