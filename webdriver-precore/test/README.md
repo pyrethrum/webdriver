@@ -201,7 +201,7 @@ Port 4444 is open
 
 Before running any of the `Demo`s you will need to set up a `DemoConfig.hs` file as follows:
 
-1. copy `webdriver-precore/test/DebugConfig.hs.template` => `webdriver-precore/test/DebugConfig.hs`
+1. copy `webdriver-precore/test-utils/src/WebDriverPreCore/Test/DebugConfig.hs.template` => `webdriver-precore/test-utils/src/WebDriverPreCore/Test/DebugConfig.hs`
 
     `DebugConfig.hs` is included in `.gitIgnore` so won't be added to git. If you are using VSCode you will need to open this for the first time via the Project Explorer as most shortcut keys ignore files ignored by git.
 
@@ -212,11 +212,11 @@ Before running any of the `Demo`s you will need to set up a `DemoConfig.hs` file
 The initial `DebugConfig.hs` looks like this:
 
 ```Haskell
-module DebugConfig (
+module WebDriverPreCore.Test.DebugConfig (
   debugConfig
 ) where
 
-import Config
+import WebDriverPreCore.Test.Config
   ( Config (..),
     DemoBrowser (..),
   )
