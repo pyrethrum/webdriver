@@ -118,7 +118,7 @@ library utils-internal
   hs-source-dirs: utils
   build-depends:
     base          >=4.16  && <5,
-    aeson         >=1.4   && <2.3,
+    aeson         >=1.4   && <2.5,
     aeson-pretty  >=0.8   && <0.9,
     bytestring    >=0.10  && <0.12.3,
     text          >=2.1   && <2.2,
