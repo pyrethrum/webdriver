@@ -7,6 +7,8 @@ module WebDriverPreCore.Extended.Common.NoWait
   ( ElmActionHandles (..),
     ActionException (..),
     DriverTarget (..),
+    fromLocateException,
+    runLocElmAction',
     runLocElmAction,
   )
 where
@@ -20,6 +22,7 @@ import WebDriverPreCore.Extended.Common.Locate (LocateException, Locator)
 import WebDriverPreCore.Extended.Common.Locate qualified as L
 import WebDriverPreCore.Extended.HTTP.Base.Protocol (ElementId)
 import WebDriverPreCore.Utils.Utils (bindRight')
+import GHC.Records
 
 -- ActionException extends LocateException
 fromLocateException :: LocateException -> ActionException
@@ -28,7 +31,6 @@ fromLocateException = \case
   L.ElementNotFound d l -> ElementNotFound d l
   L.InvalidLocator d l -> InvalidLocator d l
   L.DriverException e l -> DriverException e $ Locator l
-
 
 -- TODO MOVE THESE TO PROTOCOL SPECIFIC MODULES
 data DriverTarget
@@ -56,15 +58,19 @@ data ActionException
   | UnknownException SomeException
   deriving (Show)
 
-data ElmActionHandles m elm t = MKElmActionHandles
-  { locate :: Locator -> m (Either LocateException elm),
-    mkDefaultLoc :: Text -> Locator,
+data ElmActionHandles m elm opts t = MKElmActionHandles
+  { ask :: m opts,
+    locate :: opts -> Locator -> m (Either LocateException elm),
     catch :: forall a e. (HasCallStack, Exception e) => m a -> (e -> m a) -> m a,
     trace :: t -> m ()
   }
 
-runLocElmAction :: forall m elm r t loc. (Monad m, Locatable loc elm) => ElmActionHandles m elm t -> (elm -> m (Either ActionException r)) -> loc -> m (Either ActionException r)
-runLocElmAction ah@MKElmActionHandles {catch} action loc =
+runLocElmAction' :: forall m elm opts t loc r. (Monad m, Locatable loc elm, HasField "mkDefaultLoc" opts (Text -> Locator)) => opts -> ElmActionHandles m elm opts t -> (elm -> m (Either ActionException r)) -> loc -> m (Either ActionException r)
+runLocElmAction' opts ah@MKElmActionHandles {catch} action loc =
   catch
-    (applyLocate ah.mkDefaultLoc ah.locate loc >>= bindRight' fromLocateException action)
+    (applyLocate opts.mkDefaultLoc (ah.locate opts) loc >>= bindRight' fromLocateException action)
     (pure . Left . UnknownException)
+
+runLocElmAction :: forall m elm opts t loc r. (Monad m, Locatable loc elm, HasField "mkDefaultLoc" opts (Text -> Locator)) => ElmActionHandles m elm opts t -> (elm -> m (Either ActionException r)) -> loc -> m (Either ActionException r)
+runLocElmAction ah@MKElmActionHandles {ask} action loc =
+  ask >>= \opts -> runLocElmAction' opts ah action loc

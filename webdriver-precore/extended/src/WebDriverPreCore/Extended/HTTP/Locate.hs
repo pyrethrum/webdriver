@@ -26,7 +26,7 @@ import Data.Text
 import Data.Text qualified as T
 import GHC.Generics (Generic)
 import GHC.Stack (HasCallStack)
-import WebDriverPreCore.Extended.Common.Locatable (Locatable (..), ShadowLocatable (..), ShadowLocatableParam (..))
+import WebDriverPreCore.Extended.Common.Locatable (Locatable (..))
 import WebDriverPreCore.Extended.Common.Locate
   ( CompoundLocator,
     DisplayedCheck (..),
@@ -45,8 +45,8 @@ import WebDriverPreCore.Extended.Common.Locate
     xPathRelativePrefix,
   )
 import WebDriverPreCore.Extended.Common.Locate qualified as LI
-import WebDriverPreCore.HTTP.Protocol as HTTPP (ElementId, Script (..), Selector (..), ShadowRootElementId, WebDriverException)
-import WebDriverPreCore.Utils.Utils (bindRight, bindRight', txt)
+import WebDriverPreCore.HTTP.Protocol as HTTPP (ElementId, Script (..), Selector (..), ShadowRootElementId)
+import WebDriverPreCore.Utils.Utils (bindRight, txt)
 import Prelude as P hiding (log)
 
 data ExtendedRoleLocateSingleton = ExtLocateNever | ExtLocateSingletonMiss | ExtLocateAlways deriving (Show, Eq)
@@ -165,39 +165,6 @@ locateAllFromElement actions opts rootIdOrLocator l =
     >>= bindRight
       \rootId -> runHttpAction actions opts (Just $ Document rootId) httpLocateAll l
 
-
--- -- | Convert a ShadowLocatableParam to a ShadowRootElementId.
--- shadowLocatableToRootId :: forall m. (Monad m) => Locator -> LocateActions m -> LocateOpts -> ShadowLocatableParam -> m (Either LocateException ShadowRootElementId)
--- shadowLocatableToRootId targetLoc acts@MkLocateActions {getElementShadowRoot, catch} opts =
---   \case
---     ShadowRootElementId rootId -> pure $ Right rootId
---     ElementId elmId -> getShadowRoot elmId
---     Locator loc ->
---       locate acts opts loc
---         >>= bindRight getShadowRoot
---   where
---     getShadowRoot :: ElementId -> m (Either LocateException ShadowRootElementId)
---     getShadowRoot elmId =
---       catch
---         (Right <$> getElementShadowRoot elmId)
---         (pure . Left . flip DriverException targetLoc)
-
--- -- | Locate a unique or first-matching element rooted at a given element.
--- locateFromShadowElement :: forall m r. (Monad m, ShadowLocatable r) => LocateActions m -> LocateOpts -> r -> Locator -> m (Either LocateException ElementId)
--- locateFromShadowElement actions opts root l = do
---   shadowLocatableToRootId l actions opts (extractShadowLocatable root)
---     >>= bindRight
---       \rootId -> first LocateError . mkSingleton l <$> runHttpAction actions opts (Just $ Shadow rootId) httpLocateSingleton l
-
--- -- | Locate all matching elements rooted at a given element.
--- locateAllFromShadowElement :: forall m r. (Monad m, ShadowLocatable r) => LocateActions m -> LocateOpts -> r -> Locator -> m (Either LocateException [ElementId])
--- locateAllFromShadowElement actions opts root l =
---   do
---     shadowLocatableToRootId l actions opts (extractShadowLocatable root)
---     >>= bindRight
---       \rootId -> first LocateError <$> runHttpAction actions opts (Just $ Shadow rootId) httpLocateAll l
-
-
 -- | Locate a unique or first-matching element rooted at a given element.
 locateFromShadowElement :: forall m. (Monad m) => LocateActions m -> LocateOpts -> ShadowRootElementId -> Locator -> m (Either LocateException ElementId)
 locateFromShadowElement actions opts rootId l = mkSingleton l <$> runHttpAction actions opts (Just $ Shadow rootId) httpLocateSingleton l
@@ -209,7 +176,6 @@ data Root
   = Document ElementId
   | Shadow ShadowRootElementId
 
--- | Common implementation for all public HTTP locate functions.
 -- | Common implementation for all public HTTP locate functions.
 runHttpAction ::
   forall m.

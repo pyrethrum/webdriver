@@ -58,11 +58,6 @@ import WebDriverPreCore.Error (WebDriverException)
 import WebDriverPreCore.Utils.Utils (txt)
 import Prelude
 import Prelude qualified as P
-
-
-
-
-
 data DriverTarget
   = Locator Locator
   | ElementId ElementId
