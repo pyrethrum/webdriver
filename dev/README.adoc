@@ -193,8 +193,7 @@ Create a GitHub Release for each version published to Hackage.
 +
 [source,bash,subs="attributes+"]
 ----
-git tag -a release-{version} -m "webdriver-precore {version}"
-git push origin release-{version}
+git tag -a release-{version} -m "webdriver-precore {version}" | git push origin release-{version}
 ----
 
 . Create the release. Using the GitHub CLI:
