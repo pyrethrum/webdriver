@@ -5,33 +5,58 @@
 -- Compound actions that locate an element and act on it in a single step,
 -- signalling failures through the 'Error' effect.
 module WebDriver.Effectful.HTTP.ActionsNoWait
-  ( -- * Locating
+  ( 
+    -- * default opts
+    defHttpOpts,
+    
+    -- * Locating
     locate',
     locate,
+    locateFromElm',
     locateFromElm,
+    locateAll',
     locateAll,
+    locateAllFromElm',
     locateAllFromElm,
 
     -- * Shadow Root
+    shadowRoot',
     shadowRoot,
+    locateFromShadowElement',
     locateFromShadowElement,
+    locateAllFromShadowElement',
     locateAllFromShadowElement,
 
     -- * Element Actions
+    click',
     click,
+    clear',
     clear,
+    sendKeys',
     sendKeys,
+    screenshot',
     screenshot,
+    isSelected',
     isSelected,
+    getAttribute',
     getAttribute,
+    getProperty',
     getProperty,
+    getCssValue',
     getCssValue,
+    getShadowRoot',
     getShadowRoot,
+    getText',
     getText,
+    getTagName',
     getTagName,
+    getRect',
     getRect,
+    isEnabled',
     isEnabled,
+    getComputedRole',
     getComputedRole,
+    getComputedLabel',
     getComputedLabel,
   )
 where
@@ -44,7 +69,8 @@ import Effectful.Error.Dynamic (Error, throwError)
 import Effectful.Exception (catch)
 import Effectful.Reader.Static (Reader, ask)
 import WebDriver.Effectful.HTTP.Base.Actions
-  ( elementClear,
+  ( 
+    elementClear,
     elementClick,
     elementSendKeys,
     executeScript,
@@ -95,7 +121,7 @@ defHttpOpts :: LocateOpts
 defHttpOpts =
   MkLocateOpts
     { extendedRoleLocation = ExtLocateNever,
-      jsRecheckDisplayed = DisplayedCheckAlways,
+      jsRecheckDisplayed = DisplayedCheckDisambiguateUnique,
       singletonCardinality = First,
       mkDefaultLoc = elmId
     }
@@ -118,11 +144,10 @@ locActions =
       findElementsFromShadowRoot
     }
 
-elmActions :: (Reader LocateOpts :> es, WebDriver :> es, Logger :> es, Show t) => CNW.ElmActionHandles (Eff es) ElementId LocateOpts t
+elmActions :: (WebDriver :> es, Logger :> es, Show t) => CNW.ElmActionHandles (Eff es) ElementId LocateOpts t
 elmActions =
   CNW.MKElmActionHandles
-    { ask,
-      locate = locate',
+    { locate = locate',
       catch,
       trace = logDebug . txt
     }
@@ -130,16 +155,12 @@ elmActions =
 applyLocate' :: forall loc es r. (Locatable loc r, WebDriver :> es, Logger :> es) => (LocateActions (Eff es) -> LocateOpts -> Locator -> Eff es (Either LocateException r)) -> LocateOpts -> loc -> Eff es (Either LocateException r)
 applyLocate' locFn opts = L.applyLocate opts.mkDefaultLoc (locFn locActions opts)
 
-applyLocate :: forall loc es r. (Locatable loc r, WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => (LocateActions (Eff es) -> LocateOpts -> Locator -> Eff es (Either LocateException r)) -> loc -> Eff es (Either LocateException r)
-applyLocate locFn loc = ask @LocateOpts >>= \opts -> applyLocate' locFn opts loc
+withLocateOpts :: (Reader LocateOpts :> es) => (LocateOpts -> Eff es a) -> Eff es a
+withLocateOpts f = ask @LocateOpts >>= f
 
-locAction' :: forall es r loc. (Locatable loc ElementId, Error ActionException :> es, Reader LocateOpts :> es, WebDriver :> es, Logger :> es) => LocateOpts -> (ElementId -> Eff es r) -> loc -> Eff es r
+locAction' :: forall es r loc. (Locatable loc ElementId, Error ActionException :> es, WebDriver :> es, Logger :> es) => LocateOpts -> (ElementId -> Eff es r) -> loc -> Eff es r
 locAction' opts action loc =
   CNW.runLocElmAction' opts elmActions (fmap Right . action) loc >>= throwLeft throwError
-
-locAction :: forall es r loc. (Locatable loc ElementId, Error ActionException :> es, Reader LocateOpts :> es, WebDriver :> es, Logger :> es) => (ElementId -> Eff es r) -> loc -> Eff es r
-locAction action loc =
-  CNW.runLocElmAction elmActions (fmap Right . action) loc >>= throwLeft throwError
 
 -- | Locate an element, returning it or the locate error.
 locate' :: forall loc es. (Locatable loc ElementId, WebDriver :> es, Logger :> es) => LocateOpts -> loc -> Eff es (Either LocateException ElementId)
@@ -147,94 +168,174 @@ locate' = applyLocate' HL.locate
 
 -- | Locate an element, returning it or the locate error.
 locate :: forall loc es. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => loc -> Eff es (Either LocateException ElementId)
-locate = applyLocate HL.locate
+locate loc = withLocateOpts $ \opts -> locate' opts loc
 
--- | Locate an element, returning it or the locate error.
+-- | Locate an element from another element, returning it or the locate error.
+locateFromElm' :: forall loc es. (Locatable loc ElementId, WebDriver :> es, Logger :> es) => LocateOpts -> ElementId -> loc -> Eff es (Either LocateException ElementId)
+locateFromElm' opts el = applyLocate' (\la o -> HL.locateFromElement la o el) opts
+
+-- | Locate an element from another element, returning it or the locate error.
 locateFromElm :: forall loc es. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => ElementId -> loc -> Eff es (Either LocateException ElementId)
-locateFromElm el = applyLocate (\la opts -> HL.locateFromElement la opts el)
+locateFromElm el loc = withLocateOpts $ \opts -> locateFromElm' opts el loc
 
--- | Locate an element, returning it or the locate error.
+-- | Locate all matching elements, returning them or the locate error.
+locateAll' :: forall loc es. (Locatable loc [ElementId], WebDriver :> es, Logger :> es) => LocateOpts -> loc -> Eff es (Either LocateException [ElementId])
+locateAll' = applyLocate' HL.locateAll
+
+-- | Locate all matching elements, returning them or the locate error.
 locateAll :: forall loc es. (Locatable loc [ElementId], WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => loc -> Eff es (Either LocateException [ElementId])
-locateAll = applyLocate HL.locateAll
+locateAll loc = withLocateOpts $ \opts -> locateAll' opts loc
 
--- | Locate an element, returning it or the locate error.
+-- | Locate all matching elements from another element, returning them or the locate error.
+locateAllFromElm' :: forall loc es. (Locatable loc [ElementId], WebDriver :> es, Logger :> es) => LocateOpts -> ElementId -> loc -> Eff es (Either LocateException [ElementId])
+locateAllFromElm' opts el = applyLocate' (\la o -> HL.locateAllFromElement la o el) opts
+
+-- | Locate all matching elements from another element, returning them or the locate error.
 locateAllFromElm :: forall loc es. (Locatable loc [ElementId], WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => ElementId -> loc -> Eff es (Either LocateException [ElementId])
-locateAllFromElm el = applyLocate (\la opts -> HL.locateAllFromElement la opts el)
+locateAllFromElm el loc = withLocateOpts $ \opts -> locateAllFromElm' opts el loc
+
+-- https://hackage-content.haskell.org/package/base-4.22.0.0/docs/Control-Exception.html#g:2
+shadowRoot' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es) => LocateOpts -> loc -> Eff es (Either ActionException ShadowRootElementId)
+shadowRoot' opts shadowLoc =
+  CNW.runLocElmAction' opts elmActions (pure . Right) shadowLoc
+    >>= bindRight (fmap Right . getElementShadowRoot)
 
 -- https://hackage-content.haskell.org/package/base-4.22.0.0/docs/Control-Exception.html#g:2
 shadowRoot :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => loc -> Eff es (Either ActionException ShadowRootElementId)
-shadowRoot shadowLoc =
-  CNW.runLocElmAction elmActions (pure . Right) shadowLoc
-    >>= bindRight (fmap Right . getElementShadowRoot)
+shadowRoot shadowLoc = withLocateOpts $ \opts -> shadowRoot' opts shadowLoc
 
-locateFromShadowElement :: forall es. (WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => Locator -> Locator -> Eff es (Either ActionException ElementId)
-locateFromShadowElement shadowLoc loc = do
-  opts <- ask
-  shadowRoot shadowLoc
+locateFromShadowElement' :: forall es. (WebDriver :> es, Logger :> es) => LocateOpts -> Locator -> Locator -> Eff es (Either ActionException ElementId)
+locateFromShadowElement' opts shadowLoc loc =
+  shadowRoot' opts shadowLoc
     >>= bindRight \sroot -> first fromLocateException <$> HL.locateFromShadowElement locActions opts sroot loc
 
-locateAllFromShadowElement :: forall es. (WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => Locator -> Locator -> Eff es (Either ActionException [ElementId])
-locateAllFromShadowElement shadowLoc loc = do
-  opts <- ask @LocateOpts
-  shadowRoot shadowLoc
+locateFromShadowElement :: forall es. (WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => Locator -> Locator -> Eff es (Either ActionException ElementId)
+locateFromShadowElement shadowLoc loc = withLocateOpts $ \opts -> locateFromShadowElement' opts shadowLoc loc
+
+locateAllFromShadowElement' :: forall es. (WebDriver :> es, Logger :> es) => LocateOpts -> Locator -> Locator -> Eff es (Either ActionException [ElementId])
+locateAllFromShadowElement' opts shadowLoc loc =
+  shadowRoot' opts shadowLoc
     >>= bindRight \sroot -> first fromLocateException <$> HL.locateAllFromShadowElement locActions opts sroot loc
+
+locateAllFromShadowElement :: forall es. (WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => Locator -> Locator -> Eff es (Either ActionException [ElementId])
+locateAllFromShadowElement shadowLoc loc = withLocateOpts $ \opts -> locateAllFromShadowElement' opts shadowLoc loc
+
+-- | Locate an element and click it, signalling any failure via 'Error'.
+click' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Error ActionException :> es, Logger :> es) => LocateOpts -> loc -> Eff es ()
+click' opts = locAction' opts elementClick
 
 -- | Locate an element and click it, signalling any failure via 'Error'.
 click :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Error ActionException :> es, Reader LocateOpts :> es, Logger :> es) => loc -> Eff es ()
-click = locAction elementClick
+click loc = withLocateOpts $ \opts -> click' opts loc
+
+-- | Locate an element and clear it, signalling any failure via 'Error'.
+clear' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> Eff es ()
+clear' opts = locAction' opts elementClear
 
 -- | Locate an element and clear it, signalling any failure via 'Error'.
 clear :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> Eff es ()
-clear = locAction elementClear
+clear loc = withLocateOpts $ \opts -> clear' opts loc
+
+-- | Locate an element and send keys to it, signalling any failure via 'Error'.
+sendKeys' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> Text -> Eff es ()
+sendKeys' opts loc keys = locAction' opts (`elementSendKeys` keys) loc
 
 -- | Locate an element and send keys to it, signalling any failure via 'Error'.
 sendKeys :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> Text -> Eff es ()
-sendKeys loc keys = locAction (`elementSendKeys` keys) loc
+sendKeys loc keys = withLocateOpts $ \opts -> sendKeys' opts loc keys
+
+-- | Locate an element and take a screenshot of it, signalling any failure via 'Error'.
+screenshot' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> Eff es Text
+screenshot' opts = locAction' opts takeElementScreenshot
 
 -- | Locate an element and take a screenshot of it, signalling any failure via 'Error'.
 screenshot :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> Eff es Text
-screenshot = locAction takeElementScreenshot
+screenshot loc = withLocateOpts $ \opts -> screenshot' opts loc
+
+-- | Locate an element and check whether it is selected, signalling any failure via 'Error'.
+isSelected' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> Eff es Bool
+isSelected' opts = locAction' opts isElementSelected
 
 -- | Locate an element and check whether it is selected, signalling any failure via 'Error'.
 isSelected :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> Eff es Bool
-isSelected = locAction isElementSelected
+isSelected loc = withLocateOpts $ \opts -> isSelected' opts loc
+
+-- | Locate an element and get one of its attributes, signalling any failure via 'Error'.
+getAttribute' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> Text -> Eff es (Maybe Text)
+getAttribute' opts loc name = locAction' opts (`getElementAttribute` name) loc
 
 -- | Locate an element and get one of its attributes, signalling any failure via 'Error'.
 getAttribute :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> Text -> Eff es (Maybe Text)
-getAttribute loc name = locAction (`getElementAttribute` name) loc
+getAttribute loc name = withLocateOpts $ \opts -> getAttribute' opts loc name
+
+-- | Locate an element and get one of its properties, signalling any failure via 'Error'.
+getProperty' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> Text -> Eff es (Maybe Value)
+getProperty' opts loc name = locAction' opts (`getElementProperty` name) loc
 
 -- | Locate an element and get one of its properties, signalling any failure via 'Error'.
 getProperty :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> Text -> Eff es (Maybe Value)
-getProperty loc name = locAction (`getElementProperty` name) loc
+getProperty loc name = withLocateOpts $ \opts -> getProperty' opts loc name
+
+-- | Locate an element and get one of its CSS values, signalling any failure via 'Error'.
+getCssValue' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> Text -> Eff es Text
+getCssValue' opts loc prop = locAction' opts (`getElementCssValue` prop) loc
 
 -- | Locate an element and get one of its CSS values, signalling any failure via 'Error'.
 getCssValue :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> Text -> Eff es Text
-getCssValue loc prop = locAction (`getElementCssValue` prop) loc
+getCssValue loc prop = withLocateOpts $ \opts -> getCssValue' opts loc prop
+
+-- | Locate an element and get its shadow root, signalling any failure via 'Error'.
+getShadowRoot' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> Eff es ShadowRootElementId
+getShadowRoot' opts = locAction' opts getElementShadowRoot
 
 -- | Locate an element and get its shadow root, signalling any failure via 'Error'.
 getShadowRoot :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> Eff es ShadowRootElementId
-getShadowRoot = locAction getElementShadowRoot
+getShadowRoot loc = withLocateOpts $ \opts -> getShadowRoot' opts loc
+
+-- | Locate an element and get its text, signalling any failure via 'Error'.
+getText' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> Eff es Text
+getText' opts = locAction' opts getElementText
 
 -- | Locate an element and get its text, signalling any failure via 'Error'.
 getText :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> Eff es Text
-getText = locAction getElementText
+getText loc = withLocateOpts $ \opts -> getText' opts loc
+
+-- | Locate an element and get its tag name, signalling any failure via 'Error'.
+getTagName' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> Eff es Text
+getTagName' opts = locAction' opts getElementTagName
 
 -- | Locate an element and get its tag name, signalling any failure via 'Error'.
 getTagName :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> Eff es Text
-getTagName = locAction getElementTagName
+getTagName loc = withLocateOpts $ \opts -> getTagName' opts loc
+
+-- | Locate an element and get its bounding rectangle, signalling any failure via 'Error'.
+getRect' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> Eff es WindowRect
+getRect' opts = locAction' opts getElementRect
 
 -- | Locate an element and get its bounding rectangle, signalling any failure via 'Error'.
 getRect :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> Eff es WindowRect
-getRect = locAction getElementRect
+getRect loc = withLocateOpts $ \opts -> getRect' opts loc
+
+-- | Locate an element and check whether it is enabled, signalling any failure via 'Error'.
+isEnabled' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> Eff es Bool
+isEnabled' opts = locAction' opts isElementEnabled
 
 -- | Locate an element and check whether it is enabled, signalling any failure via 'Error'.
 isEnabled :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> Eff es Bool
-isEnabled = locAction isElementEnabled
+isEnabled loc = withLocateOpts $ \opts -> isEnabled' opts loc
+
+-- | Locate an element and get its computed role, signalling any failure via 'Error'.
+getComputedRole' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> Eff es Text
+getComputedRole' opts = locAction' opts getElementComputedRole
 
 -- | Locate an element and get its computed role, signalling any failure via 'Error'.
 getComputedRole :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> Eff es Text
-getComputedRole = locAction getElementComputedRole
+getComputedRole loc = withLocateOpts $ \opts -> getComputedRole' opts loc
+
+-- | Locate an element and get its computed label, signalling any failure via 'Error'.
+getComputedLabel' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> Eff es Text
+getComputedLabel' opts = locAction' opts getElementComputedLabel
 
 -- | Locate an element and get its computed label, signalling any failure via 'Error'.
 getComputedLabel :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> Eff es Text
-getComputedLabel = locAction getElementComputedLabel
+getComputedLabel loc = withLocateOpts $ \opts -> getComputedLabel' opts loc
