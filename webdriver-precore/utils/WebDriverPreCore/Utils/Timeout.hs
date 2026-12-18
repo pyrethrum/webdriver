@@ -57,7 +57,7 @@ days = day
 -- Smallest units are only shown for small durations: microseconds only for
 -- durations of less than a second and milliseconds only for durations of less
 -- than an hour. Units whose value is zero are omitted. A zero duration is
--- described as @milliseconds@ and negative durations are prefixed with
+-- described as @0 microseconds@ and negative durations are prefixed with
 -- @(negative)@.
 describe :: Timeout -> Text
 describe (MkTimeout us)
