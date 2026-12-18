@@ -184,7 +184,8 @@ test-suite test-utils
   main-is: Test.hs
   hs-source-dirs: utils/test
   build-depends:
-    webdriver-precore:utils-internal
+    webdriver-precore:utils-internal,
+    mtl           >=2.2   && <2.4
   default-language: Haskell2010
 
 library webdriver-precore-test-resources

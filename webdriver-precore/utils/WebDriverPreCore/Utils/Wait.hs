@@ -1,10 +1,15 @@
 module WebDriverPreCore.Utils.Wait
   ( TimoutException (..),
     wait,
+    waitOpt,
+    waitJust,
+    waitJustOpt,
     WaitParams (..),
+    WaitJustParams (..)
   )
 where
 
+import Data.Maybe (fromJust, isJust)
 import Data.Text (Text)
 import UnliftIO (Exception)
 import WebDriverPreCore.Utils.Timeout (Timeout (..), describe)
@@ -81,6 +86,42 @@ wait MkWaitParams {..} =
             timeout
           }
 
--- waitJust
+
+data WaitJustParams m a = MkWaitJustParams
+  { getMonotonicTime :: m Timeout,
+    delay :: Timeout -> m (),
+    trace :: Text -> m (),
+    pauseDuration :: Timeout,
+    timeout :: Timeout,
+    description :: Text,
+    action :: m (Maybe a)
+  }
+
+
+-- | Like 'wait', but the action returns a 'Maybe' and completion is fixed to
+-- 'isJust': the wait finishes with the value inside 'Just' and the 'complete'
+-- field of the params is ignored.
+waitJust :: (Monad m) => WaitJustParams m a -> m (Either TimoutException a)
+waitJust MkWaitJustParams {..} =
+  fmap fromJust
+    <$> wait
+      MkWaitParams
+        { getMonotonicTime,
+          delay,
+          trace,
+          pauseDuration,
+          timeout,
+          description,
+          action,
+          complete = pure . isJust
+        }
+
+-- | Like 'wait', but returns 'Nothing' on timeout instead of 'Left'.
+waitOpt :: (Monad m) => WaitParams m a -> m (Maybe a)
+waitOpt params = either (const Nothing) Just <$> wait params
+
+-- | Like 'waitJust', but returns 'Nothing' on timeout instead of 'Left'.
+waitJustOpt :: (Monad m) => WaitJustParams m a -> m (Maybe a)
+waitJustOpt params = either (const Nothing) Just <$> waitJust params
 
 -- retry
