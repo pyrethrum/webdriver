@@ -31,4 +31,9 @@
     "**/dist-newstyle/**": true
   },
   "haskell.componentsLoading": "multi: whole-project",
+  "taskManager.favorites": [
+    "webdriver/Workspace/build",
+    "webdriver/Workspace/hlint",
+    "webdriver/Workspace/test all - geckodriver"
+  ],
 }

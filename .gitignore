@@ -12,3 +12,4 @@ config.dhall
 DebugConfig.hs
 .logs
 
+hlint.html
