@@ -4,7 +4,37 @@
 --
 -- Compound actions that locate an element and act on it in a single step,
 -- signalling failures through the 'Error' effect.
-module WebDriver.Effectful.HTTP.ActionsNoWait where
+module WebDriver.Effectful.HTTP.ActionsNoWait
+  ( -- * Locating
+    locate',
+    locate,
+    locateFromElm,
+    locateAll,
+    locateAllFromElm,
+
+    -- * Shadow Root
+    shadowRoot,
+    locateFromShadowElement,
+    locateAllFromShadowElement,
+
+    -- * Element Actions
+    click,
+    clear,
+    sendKeys,
+    screenshot,
+    isSelected,
+    getAttribute,
+    getProperty,
+    getCssValue,
+    getShadowRoot,
+    getText,
+    getTagName,
+    getRect,
+    isEnabled,
+    getComputedRole,
+    getComputedLabel,
+  )
+where
 
 import Data.Aeson (Value)
 import Data.Bifunctor (Bifunctor (..))
