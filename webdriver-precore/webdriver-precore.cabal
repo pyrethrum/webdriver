@@ -1,7 +1,7 @@
 cabal-version: 3.16
 
 name:           webdriver-precore
-version:        0.3.0.6
+version:        0.4.0.0
 homepage:       https://github.com/pyrethrum/webdriver-precore#readme
 bug-reports:    https://github.com/pyrethrum/webdriver-precore/issues
 author:         John Walker, Adrian Glouftsis
@@ -169,7 +169,7 @@ library utils-internal
       WebDriverPreCore.Utils.Timeout
   hs-source-dirs: utils
   build-depends:
-    aeson         >=1.4   && <2.3,
+    aeson         >=1.4   && <2.5,
     aeson-pretty  >=0.8   && <0.9,
     bytestring    >=0.10  && <0.12.3,
     containers    >=0.6   && <0.9,

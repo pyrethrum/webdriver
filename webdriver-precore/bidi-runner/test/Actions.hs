@@ -1,9 +1,8 @@
-{-|
-BiDi Actions module for webdriver-precore-bidi-runner tests
-
-This module provides a Actions interface that wraps the BiDiRunner,
-making it compatible with demos migrated from the test suite.
--}
+-- |
+-- BiDi Actions module for webdriver-precore-bidi-runner tests
+--
+-- This module provides a Actions interface that wraps the BiDiRunner,
+-- making it compatible with demos migrated from the test suite.
 module Actions
   ( Actions (..),
     mkActions,
@@ -12,19 +11,20 @@ where
 
 import Data.Aeson (FromJSON, Object, Value)
 import Data.Text (Text)
+import WebDriverPreCore.BiDi.API qualified as API
 import WebDriverPreCore.BiDi.Protocol
-  ( AddDataCollector,
+  ( Activate,
+    AddDataCollector,
     AddDataCollectorResult,
     AddIntercept,
     AddInterceptResult,
     AddPreloadScript,
     AddPreloadScriptResult,
-    Activate,
     AuthRequired,
     BeforeRequestSent,
-    Subscription,
     BrowsingContext,
     CallFunction,
+    Capabilities,
     CaptureScreenshot,
     CaptureScreenshotResult,
     ClientWindowInfo,
@@ -47,6 +47,7 @@ import WebDriverPreCore.BiDi.Protocol
     FailRequest,
     FetchError,
     FileDialogOpened,
+    GetClientWindowsResult,
     GetCookies,
     GetCookiesResult,
     GetData,
@@ -56,7 +57,6 @@ import WebDriverPreCore.BiDi.Protocol
     GetTree,
     GetTreeResult,
     GetUserContextsResult,
-    GetClientWindowsResult,
     HandleUserPrompt,
     HistoryUpdated,
     Info,
@@ -68,8 +68,8 @@ import WebDriverPreCore.BiDi.Protocol
     Message,
     Navigate,
     NavigateResult,
-    OffSpecSubscriptionType,
     NavigationInfo,
+    OffSpecSubscriptionType,
     PerformActions,
     Print,
     PrintResult,
@@ -87,6 +87,7 @@ import WebDriverPreCore.BiDi.Protocol
     SessionNewResult,
     SessionStatusResult,
     SessionSubscibe,
+    SessionSubscribeResult (..),
     SessionUnsubscribe (..),
     SetBypassCSP,
     SetCacheBehavior,
@@ -102,17 +103,17 @@ import WebDriverPreCore.BiDi.Protocol
     SetNetworkConditions,
     SetScreenOrientationOverride,
     SetScreenSettingsOverride,
-    SetScrollbarTypeOverride,
     SetScriptingEnabled,
+    SetScrollbarTypeOverride,
     SetTimezoneOverride,
     SetTouchOverride,
     SetUserAgentOverride,
+    SetViewport,
     StartScreencast,
     StartScreencastResult,
     StopScreencast,
     StopScreencastResult,
-    SetViewport,
-    SessionSubscribeResult (..),
+    Subscription,
     SubscriptionId (..),
     TraverseHistory,
     UserContext,
@@ -121,9 +122,7 @@ import WebDriverPreCore.BiDi.Protocol
     WebExtensionInstall,
     WebExtensionResult,
     WebExtensionUninstall,
-    Capabilities,
   )
-import WebDriverPreCore.BiDi.API qualified as API
 import WebDriverPreCore.BiDiRunner (BiDiRunner (..), Request)
 import WebDriverPreCore.BiDiRunner qualified as Runner
 
@@ -365,7 +364,7 @@ mkActions runner@(MkBiDiRunner {run, socketActions, runWithId, runOffSpecWithId}
       webExtensionInstall = run . API.webExtensionInstall,
       webExtensionUninstall = run . API.webExtensionUninstall,
       -- Subscription methods
-      subscribeMany = \sts -> subscribeMany' [] [] sts,
+      subscribeMany = subscribeMany' [] [],
       subscribeMany',
       -- Log
       subscribeLogEntryAdded = sendSub API.subscribeLogEntryAdded,
@@ -433,7 +432,6 @@ mkActions runner@(MkBiDiRunner {run, socketActions, runWithId, runOffSpecWithId}
       subscribeOffSpecMany'
     }
   where
-
     -- Session subscribe/unsubscribe helpers
     sessionSubscribe' :: SessionSubscibe -> IO SessionSubscribeResult
     sessionSubscribe' = run . API.sessionSubscribe

@@ -77,8 +77,7 @@ data FullCapabilities = MkFullCapabilities
 instance ToJSON FullCapabilities where
   toJSON :: FullCapabilities -> Value
   toJSON MkFullCapabilities {alwaysMatch, firstMatch} =
-        object
-      [ "capabilities" .= object (catMaybes [opt "alwaysMatch" alwaysMatch]),
+        object [ "capabilities" .= object (catMaybes [opt "alwaysMatch" alwaysMatch]),
         "firstMatch" .= firstMatch'
       ]
     where
@@ -125,7 +124,7 @@ minCapabilities browserName =
       timeouts = Nothing,
       strictFileInteractability = Nothing,
       unhandledPromptBehavior = Nothing,
-      webSocketUrl = Nothing, 
+      webSocketUrl = Nothing,
       vendorSpecific = Nothing
     }
 
@@ -190,7 +189,7 @@ data Capabilities = MkCapabilities
     timeouts :: Maybe Timeouts,
     strictFileInteractability :: Maybe Bool,
     unhandledPromptBehavior :: Maybe UnhandledPromptBehavior,
-    webSocketUrl :: Maybe Bool, 
+    webSocketUrl :: Maybe Bool,
     vendorSpecific :: Maybe VendorSpecific
   }
   deriving (Show, Generic, Eq)
@@ -274,7 +273,7 @@ instance FromJSON SocksProxy where
 data Proxy
   = Direct
   | Manual
-      { 
+      {
         httpProxy :: Maybe Text,
         sslProxy :: Maybe Text,
         socksProxy :: Maybe SocksProxy,

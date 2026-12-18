@@ -548,11 +548,11 @@ instance FromJSON StopScreencastResult where
 
 data Info = MkInfo
   { children :: Maybe [Info],
-    clientWindow :: ClientWindow, 
+    clientWindow :: ClientWindow,
     context :: BrowsingContext,
     originalOpener :: Maybe BrowsingContext,
     url :: URL,
-    userContext :: UserContext, 
+    userContext :: UserContext,
     parent :: Maybe BrowsingContext
   }
   deriving (Show, Eq, Generic)

@@ -33,6 +33,7 @@ import Data.Map qualified as Map
 import Data.Text (Text, unpack)
 import GHC.Generics (Generic)
 import WebDriverPreCore.Common.Protocol (JSUInt (..), URL (..))
+import Data.Functor ((<&>))
 
 newtype ClientWindow = MkClientWindow Text
   deriving newtype (Show, Eq, FromJSON, ToJSON)
@@ -65,7 +66,7 @@ instance FromJSON UserContext where
   parseJSON = \case
     String t -> pure $ MkUserContext t
     Object obj ->
-      MkUserContext <$> (obj .: "userContext") 
+      (obj .: "userContext") <&> MkUserContext
     v -> fail . unpack $ "Unable to parse UserContext as String or Object, but got:\n  " <> jsonToText v
 
 data NodeRemoteValue = MkNodeRemoteValue

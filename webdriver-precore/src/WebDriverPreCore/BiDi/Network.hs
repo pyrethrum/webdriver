@@ -504,21 +504,18 @@ instance FromJSON NetworkEvent where
   parseJSON :: Value -> Parser NetworkEvent
   parseJSON val =
     val
-      & withObject
-          "NetworkEvent"
-          ( \obj -> do
-              eventType <- obj .: "method"
-              params <- obj .: "params"
-              let parseParams :: forall a b. (FromJSON a) => (a -> b) -> Parser b
-                  parseParams = (<&>) (parseJSON params)
-              case eventType of
-                NetworkAuthRequired -> parseParams AuthRequiredEvent
-                NetworkBeforeRequestSent -> parseParams BeforeRequestSentEvent
-                NetworkFetchError -> parseParams FetchError
-                NetworkResponseCompleted -> parseParams ResponseCompleted
-                NetworkResponseStarted -> parseParams ResponseStartedEvent
-                _ -> fail $ "Unknown NetworkEvent type: " <> show eventType
-          )
+      & withObject "NetworkEvent" (\obj -> do
+            eventType <- obj .: "method"
+            params <- obj .: "params"
+            let parseParams :: forall a b. (FromJSON a) => (a -> b) -> Parser b
+                parseParams = (<&>) (parseJSON params)
+            case eventType of
+              NetworkAuthRequired -> parseParams AuthRequiredEvent
+              NetworkBeforeRequestSent -> parseParams BeforeRequestSentEvent
+              NetworkFetchError -> parseParams FetchError
+              NetworkResponseCompleted -> parseParams ResponseCompleted
+              NetworkResponseStarted -> parseParams ResponseStartedEvent
+              _ -> fail $ "Unknown NetworkEvent type: " <> show eventType)
 
 
 data HTTPMethod

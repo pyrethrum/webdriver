@@ -13,7 +13,7 @@ import WebDriverPreCore.Test.IOUtils (DemoActions (..))
 import WebDriverPreCore.Test.TestServerAPI (withTestServer)
 import WebDriverPreCore.Test.TestServerAPI qualified as URLs
 import UnliftIO (putTMVar, readTMVar)
-import UnliftIO.STM (atomically, newEmptyTMVarIO, newTVarIO, readTVar, writeTVar)
+import UnliftIO.STM (atomically, newEmptyTMVarIO, newTVarIO, readTVarIO, writeTVar)
 import WebDriverPreCore.BiDi.Protocol
   ( AddDataCollector (..),
     AddDataCollectorResult (..),
@@ -1205,7 +1205,7 @@ networkDataRetrievalDemo =
         waitResponseCompleted
 
       logTxt "Test 4: Retrieve the captured request ID"
-      maybeRequestId <- atomically $ readTVar requestIdVar
+      maybeRequestId <- readTVarIO requestIdVar
       case maybeRequestId of
         Nothing -> logTxt "ERROR: No request ID was captured from events"
         Just (MkRequest requestIdText) -> do
@@ -1272,7 +1272,7 @@ networkDisownDataDemo =
         waitResponseCompleted
 
       logTxt "Test 4: Retrieve the captured request ID"
-      maybeRequestId <- atomically $ readTVar requestIdVar
+      maybeRequestId <- readTVarIO requestIdVar
       case maybeRequestId of
         Nothing -> logTxt "ERROR: No request ID was captured from events"
         Just (MkRequest requestIdText) -> do

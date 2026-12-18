@@ -5,7 +5,7 @@ Description : Deprecated in favour of "WebDriverPreCore.HTTP.API"
 
 -}
 
-module WebDriverPreCore.HTTP.SpecDefinition 
+module WebDriverPreCore.HTTP.SpecDefinition
   {-# DEPRECATED "Deprecated in favour of \"WebDriverPreCore.HTTP.API\". SpecDefinition module will be removed in a future release ~ 2027-02-01. See ChangeLog.md for upgrade instructions" #-}
   ( -- * The HttpSpec Type
     HttpSpec (..),
@@ -885,10 +885,10 @@ windowUri1 :: Session -> Text -> SubPath
 windowUri1 sr = sessionUri2 sr window
 
 elementUri1 :: Session -> ElementId -> Text -> SubPath
-elementUri1 s er ep = sessionUri3 s "element" er.id ep
+elementUri1 s er = sessionUri3 s "element" er.id
 
 elementUri2 :: Session -> ElementId -> Text -> Text -> SubPath
-elementUri2 s er ep ep2 = sessionUri4 s "element" er.id ep ep2
+elementUri2 s er = sessionUri4 s "element" er.id
 
 newSessionUrl :: SubPath
 newSessionUrl = MkSubPath [session]

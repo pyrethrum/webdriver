@@ -47,15 +47,14 @@ httpCapabilities MkConfig {browser} =
                   firefoxProfile = Nothing,
                   firefoxLog = Nothing
                 }
-            where
-              headlessArgs = if headless then ["--headless"] else []
-              profileArgs = case profilePath of
-                Just path -> ["--profile", path]
-                Nothing -> []
-              allArgs = headlessArgs <> profileArgs
-          CFG.Chrome {headless} ->
-            Just $
-              ChromeOptions
+              where
+                headlessArgs = (["--headless" | headless])
+                profileArgs = case profilePath of
+                  Just path -> ["--profile", path]
+                  Nothing -> []
+                allArgs = headlessArgs <> profileArgs
+
+          CFG.Chrome {headless} -> Just $ ChromeOptions
                 { chromeArgs = if headless then Just ["--headless=new"] else Nothing,
                   chromeBinary = Nothing,
                   chromeExtensions = Nothing,

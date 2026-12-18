@@ -7,12 +7,10 @@ module WebDriverPreCore.Test.IOUtils
     noOpUtils,
     mkDemoActions,
     (===),
-    findWebDriverRoot
+    findWebDriverRoot,
   )
 where
 
-import WebDriverPreCore.Utils.Aeson (prettyJSON)
-import WebDriverPreCore.Test.Const (Timeout (..), seconds)
 import Control.Concurrent (threadDelay)
 import Control.Exception (Exception (..), SomeException)
 import Control.Monad (void, when)
@@ -26,8 +24,10 @@ import System.FilePath (joinPath, splitDirectories, (</>))
 import Test.Tasty.HUnit as HUnit (Assertion, HasCallStack, (@=?))
 import UnliftIO (atomically, race_, readTMVar, tryPutTMVar)
 import UnliftIO.STM (newEmptyTMVarIO)
-import WebDriverPreCore.Utils.Utils (txt)
+import WebDriverPreCore.Test.Const (Timeout (..), seconds)
 import WebDriverPreCore.Types.BaseTypes (Logger)
+import WebDriverPreCore.Utils.Aeson (prettyJSON)
+import WebDriverPreCore.Utils.Utils (txt)
 import Prelude hiding (log)
 
 findWebDriverRoot :: FilePath -> Maybe FilePath
@@ -38,11 +38,10 @@ findWebDriverRoot path =
   where
     rootDir = "webdriver"
     dirs = splitDirectories path
-    webDriverPath = (joinPath $ takeWhile (/= rootDir) dirs) </> rootDir
-
+    webDriverPath = joinPath (takeWhile (/= rootDir) dirs) </> rootDir
 
 mkDemoActions :: Logger IO -> Timeout -> DemoActions
-mkDemoActions log  pause =
+mkDemoActions log pause =
   MkDemoActions
     { sleep,
       log = log',
@@ -55,7 +54,7 @@ mkDemoActions log  pause =
       pauseAtLeast = pauseAtLeast pause,
       timeLimitLog = timeLimitLog hasEventFired,
       timeLimitLogMany = timeLimitLogMany hasEventFired,
-      timeLimitLog' = \msg tmo -> timeLimitLog' msg hasEventFired tmo
+      timeLimitLog' = (`timeLimitLog'` hasEventFired)
     }
   where
     logTxt' :: Text -> IO ()
@@ -104,7 +103,7 @@ noOpUtils =
       pauseAtLeast = sleep,
       timeLimitLog = timeLimitLog hasEventFired,
       timeLimitLogMany = timeLimitLogMany hasEventFired,
-      timeLimitLog' = \msg tmo -> timeLimitLog' msg hasEventFired tmo
+      timeLimitLog' = (`timeLimitLog'` hasEventFired)
     }
   where
     noOp1 = const $ pure ()
@@ -124,14 +123,13 @@ timeLimit timeoutMsg (MkTimeout mu) eventDesc action = do
   triggered <- newEmptyTMVarIO
   let waitTriggered = atomically $ readTMVar triggered
       waitLimit = threadDelay mu >> (fail . unpack $ "Timeout - " <> timeoutMsg <> ": " <> txt eventDesc <> " after " <> txt (mu `div` 1000) <> " milliseconds")
-      interceptedAction = \a -> do
+      interceptedAction a = do
         result <- action a
-        when result $
-          void $
-            atomically $
-              tryPutTMVar triggered ()
-        pure ()
-  pure $ (interceptedAction, race_ waitLimit waitTriggered)
+        when result
+          $ void
+          $ atomically
+          $ tryPutTMVar triggered ()
+  pure (interceptedAction, race_ waitLimit waitTriggered)
 
 timeLimitLog' :: forall a b. (Show b) => Text -> (b -> a -> IO Bool) -> Timeout -> b -> IO (a -> IO (), IO ())
 timeLimitLog' timeoutMsg prd timeout b =

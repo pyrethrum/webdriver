@@ -211,7 +211,7 @@ instance ToJSON PointerSourceAction where
             [ "type" .= "pointerMove",
               "x" .= x,
               "y" .= y
-            ] 
+            ]
             <> catMaybes [opt "duration" duration, opt "origin" origin]
             <> Data.Aeson.KeyMap.toList props
         _ -> 

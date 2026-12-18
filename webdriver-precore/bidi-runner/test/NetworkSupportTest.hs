@@ -97,7 +97,7 @@ networkSupportTest =
         handleCommandResult = either handleError (const $ logTxt "✅ SUPPORTED")
           where
             handleError (e :: SomeException) =
-              let errIncludes = any (flip exceptionTextIncludes e)
+              let errIncludes = any (`exceptionTextIncludes` e)
                in if
                     | errIncludes ["unknown command", "not supported"] ->
                         logShow "❌ NOT SUPPORTED (unknown command)" e

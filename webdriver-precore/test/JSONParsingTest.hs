@@ -187,8 +187,7 @@ genLogLevel =
 
 genLogSettings :: G.Gen LogSettings
 genLogSettings = do
-  level <- genLogLevel
-  pure $ MkLogSettings level
+  MkLogSettings <$> genLogLevel
 
 genBool :: G.Gen Bool
 genBool = bool False
@@ -251,7 +250,7 @@ genManualProxy =
     <$> genMaybeText
       <*> genMaybeText
       <*> genMaybe genSocksProxy
-      <*> (genMaybe genTextList)
+      <*> genMaybe genTextList
 
 genFromRange :: (Integral a, FiniteBits a) => a -> a -> Gen a
 genFromRange lb ub = G.inRange $ R.between (lb, ub)
@@ -369,7 +368,7 @@ subEmptyVendor = subEmt allPropsNothing . fmap subEmptFields
       where
         n = isNothing
         allTrue :: [Bool] -> Bool
-        allTrue = all id
+        allTrue = and
 
     subEmptFields :: VendorSpecific -> VendorSpecific
     subEmptFields = \case
@@ -435,7 +434,7 @@ emptyList :: Maybe [a] -> Bool
 emptyList = maybe True null
 
 emptyTextList :: [Text] -> Bool
-emptyTextList ml = null ml || (all T.null) ml
+emptyTextList ml = null ml || all T.null ml
 
 isNothingProxy :: Proxy -> Bool
 isNothingProxy = \case
@@ -530,7 +529,7 @@ test_round_trip = testPropertyWith options "Roundtrip Capabilities Parsing" $ do
 -- >>> unit_websocketUrlFromJSon
 unit_websocketUrlFromJSon :: IO ()
 unit_websocketUrlFromJSon =
-  (Success $ Just "ws://127.0.0.1:9222/session/b82f5798-2d37-4555-ac1d-7c70153ad372") === decoded
+  Success (Just "ws://127.0.0.1:9222/session/b82f5798-2d37-4555-ac1d-7c70153ad372") === decoded
   where
     json =
       Object

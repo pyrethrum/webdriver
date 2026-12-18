@@ -1,5 +1,6 @@
 - arguments:
   - -XQuasiQuotes
+  - -XOverloadedRecordDot
 
 - ignore: {name: Use camelCase}
 - ignore: {name: Use String}

@@ -6,6 +6,14 @@
 - `getElementProperty`: return type changed from `Command Value` to `Command (Maybe Value)` — per W3C spec §12.4.3, undefined properties return `null`
 - Same changes applied to the deprecated `HttpSpec`-based equivalents in `WebDriverPreCore.HTTP.SpecDefinition`
 
+# [webdriver-precore-0.4.0.0 (2026-12-18)](https://hackage.haskell.org/package/webdriver-precore-0.4.0.0)
+
+- **Hlint clean up** — Some `data` types chenged to `newtype`
+
+# [webdriver-precore-0.3.0.7 (2026-12-18)](https://hackage.haskell.org/package/webdriver-precore-0.3.0.7)
+
+- **`fix bump version bounds missed in 0.3.0.5`** — Aeson
+ 
 # [webdriver-precore-0.3.0.6 (2026-12-13)](https://hackage.haskell.org/package/webdriver-precore-0.3.0.6)
 
 - Add missing ChangLog entries

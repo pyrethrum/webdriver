@@ -1,6 +1,3 @@
-{-# LANGUAGE DeriveAnyClass #-}
-{-# LANGUAGE DerivingStrategies #-}
-
 module WebDriverPreCore.BiDi.WebExtensions
   ( WebExtensionID (..),
     WebExtensionInstall (..),

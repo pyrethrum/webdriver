@@ -1,5 +1,4 @@
 = Container Files
-:version: 0.3.0.6
 
 This document describes the Docker container hierarchy and their associated build/push scripts.
 
@@ -46,6 +45,14 @@ ubuntu:25.04
 | VS Code dev container
 
 |===
+
+== Run HLint
+
+[source,bash]
+----
+cd webdriver
+hlint webdriver-precore --report
+----
 
 == Build & Push Scripts
 
@@ -131,9 +138,16 @@ bash docker-push-ci-test.sh
 
 == Hackage Upload
 
+**Update version (below)**
+
+:version: 0.4.0.0
+
+*Ensure cabal version is: {version}*
+
+*Don't forget to update the link:../webdriver-precore/ChangeLog.md[Change Log] and test link after upload:../webdriver-precore/test/ChangeLog.md[Tests Change Log]*
+
 Both scripts run from the `webdriver-precore` package directory and prompt for your Hackage API key if it is not passed as the first argument.
 
-*Don't forget to update the link:../webdriver-precore/ChangeLog.md[Change Log] and test link:../webdriver-precore/test/ChangeLog.md[Tests Change Log]*
 
 === Candidate
 
@@ -179,8 +193,7 @@ Create a GitHub Release for each version published to Hackage.
 +
 [source,bash,subs="attributes+"]
 ----
-git tag -a release-{version} -m "webdriver-precore {version}"
-git push origin release-{version}
+git tag -a release-{version} -m "webdriver-precore {version}" | git push origin release-{version}
 ----
 
 . Create the release. Using the GitHub CLI:

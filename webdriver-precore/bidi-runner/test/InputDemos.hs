@@ -32,7 +32,7 @@ import WebDriverPreCore.BiDi.Protocol
     WheelSourceAction (..),
     WheelSourceActions (..),
     Viewport (..),
-    SetViewport (..), 
+    SetViewport (..),
     BrowsingContext(..),
     JSUInt(..)
   )
@@ -1020,7 +1020,7 @@ inputSetFilesDemo =
               inputSetFiles $
                 MkSetFiles
                   { context = bc,
-                    element = MkSharedReference {sharedId = (MkSharedId singleElementId), handle = Nothing, extensions = Nothing},
+                    element = MkSharedReference {sharedId = MkSharedId singleElementId, handle = Nothing, extensions = Nothing},
                     files = [singleDocPath]
                   }
             logShow "Set single file result" setSingleFileResult
@@ -1031,7 +1031,7 @@ inputSetFilesDemo =
               inputSetFiles $
                 MkSetFiles
                   { context = bc,
-                    element = MkSharedReference {sharedId = (MkSharedId singleElementId), handle = Nothing, extensions = Nothing},
+                    element = MkSharedReference {sharedId = MkSharedId singleElementId, handle = Nothing, extensions = Nothing},
                     files = []
                   }
             logShow "Clear single file result" clearSingleFileResult
@@ -1052,7 +1052,7 @@ inputSetFilesDemo =
               inputSetFiles $
                 MkSetFiles
                   { context = bc,
-                    element = MkSharedReference {sharedId = (MkSharedId multipleElementId), handle = Nothing, extensions = Nothing},
+                    element = MkSharedReference {sharedId = MkSharedId multipleElementId, handle = Nothing, extensions = Nothing},
                     files = [doc1Path, doc2Path, imagePath]
                   }
             logShow "Set multiple files result" setMultipleFilesResult
@@ -1067,7 +1067,7 @@ inputSetFilesDemo =
               inputSetFiles $
                 MkSetFiles
                   { context = bc,
-                    element = MkSharedReference {sharedId = (MkSharedId multipleElementId), handle = Nothing, extensions = Nothing},
+                    element = MkSharedReference {sharedId = MkSharedId multipleElementId, handle = Nothing, extensions = Nothing},
                     files = [spreadsheetPath, presentationPath, archivePath, videoPath]
                   }
             logShow "Set various files result" setVariousFilesResult
@@ -1078,7 +1078,7 @@ inputSetFilesDemo =
               inputSetFiles $
                 MkSetFiles
                   { context = bc,
-                    element = MkSharedReference {sharedId = (MkSharedId multipleElementId), handle = Nothing, extensions = Nothing},
+                    element = MkSharedReference {sharedId = MkSharedId multipleElementId, handle = Nothing, extensions = Nothing},
                     files = []
                   }
             logShow "Clear multiple files result" clearMultipleFilesResult
@@ -1090,7 +1090,7 @@ inputSetFilesDemo =
               inputSetFiles $
                 MkSetFiles
                   { context = bc,
-                    element = MkSharedReference {sharedId = (MkSharedId multipleElementId), handle = Nothing, extensions = Nothing},
+                    element = MkSharedReference {sharedId = MkSharedId multipleElementId, handle = Nothing, extensions = Nothing},
                     files = [finalTestPath]
                   }
             logShow "Set single file on multiple input result" setSingleOnMultipleResult

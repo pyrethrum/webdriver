@@ -98,7 +98,7 @@ demoSendKeysClear =
     action :: Session -> DemoActions -> HttpActions -> IO ()
     action sesId MkDemoActions {..} MkHttpActions {..} = do
       url <- loginUrl
-      navigateTo sesId $ url
+      navigateTo sesId url
       usr <- findElement sesId $ CSS "#username"
 
       logTxt "fill in user name"
@@ -118,7 +118,7 @@ demoForwardBackRefresh =
     action sesId MkDemoActions {..} MkHttpActions {..} = do
       url <- indexUrl
       logTxt "navigating to index page"
-      navigateTo sesId $ url
+      navigateTo sesId url
       logShowM "current url" $ getCurrentUrl sesId
       logM "title" $ getTitle sesId
 
@@ -191,7 +191,7 @@ demoWindowHandles =
     action :: Session -> DemoActions -> HttpActions -> IO ()
     action sesId MkDemoActions {..} MkHttpActions {..} = do
       url <- indexUrl
-      navigateTo sesId $ url
+      navigateTo sesId url
 
       logShowM "window Handle" $ getWindowHandle sesId
 
@@ -218,7 +218,7 @@ demoWindowSizes =
     action sesId MkDemoActions {..} MkHttpActions {..} = do
       maximizeWindow sesId
       url <- indexUrl
-      navigateTo sesId $ url
+      navigateTo sesId url
       pause
 
       {- ChromeDriver limitation: Transitioning from fullscreen => maximized fails intermittently with
@@ -246,7 +246,7 @@ demoElementPageProps =
     action :: Session -> DemoActions -> HttpActions -> IO ()
     action sesId MkDemoActions {..} MkHttpActions {..} = do
       url <- indexUrl
-      navigateTo sesId $ url
+      navigateTo sesId url
       logShowM "current url" $ getCurrentUrl sesId
       logM "title" $ getTitle sesId
 
@@ -284,9 +284,9 @@ demoTimeouts =
       logShowM "timeouts" $ getTimeouts sesId
       let timeouts =
             MkTimeouts
-              { pageLoad = Just $ 50_000,
-                script = Just $ 11_000,
-                implicit = Just $ 12_000
+              { pageLoad = Just 50_000,
+                script = Just 11_000,
+                implicit = Just 12_000
               }
       setTimeouts sesId timeouts
       timeouts' <- getTimeouts sesId
@@ -323,7 +323,7 @@ demoWindowRecs =
       wr === r
 
       url <- inputsUrl
-      navigateTo sesId $ url
+      navigateTo sesId url
       div' <- findElement sesId $ CSS "#content"
       input <- findElementFromElement sesId div' $ CSS "input"
       logShow "input tag" input
@@ -339,7 +339,7 @@ demoWindowFindElement =
     action :: Session -> DemoActions -> HttpActions -> IO ()
     action sesId MkDemoActions {..} MkHttpActions {..} = do
       url <- inputsUrl
-      navigateTo sesId $ url
+      navigateTo sesId url
       allElms <- findElements sesId $ CSS "*"
 
       chkHasElms allElms
@@ -374,7 +374,7 @@ demoFrames =
         } = do
         let bottomFameExists = not . null <$> findElements sesId (CSS "frame[name='frame-bottom']")
         url <- nestedFramesUrl
-        navigateTo sesId $ url
+        navigateTo sesId url
 
         logTxt "At top level frame"
         hasBottomFrame <- bottomFameExists
@@ -401,7 +401,7 @@ demoFrames =
 
         logTxt "switch to top level frame"
         switchToFrame sesId TopLevelFrame
-        logShowM "bottom frame exists" $ bottomFameExists
+        logShowM "bottom frame exists" bottomFameExists
 
         -- drill back down to middle frame (repeat the above steps)
         tf' <- findElement sesId $ CSS "frame[name='frame-top']"
@@ -439,7 +439,7 @@ demoShadowDom =
     action :: Session -> DemoActions -> HttpActions -> IO ()
     action sesId MkDemoActions {..} MkHttpActions {..} = do
       url <- shadowDomUrl
-      navigateTo sesId $ url
+      navigateTo sesId url
 
       -- Find the custom element:
       myParagraphId <- findElement sesId (CSS "my-paragraph")
@@ -471,7 +471,7 @@ demoIsElementSelected =
     action sesId MkDemoActions {..} MkHttpActions {..} = do
       logShowM "driver status" status
       url <- checkboxesUrl
-      navigateTo sesId $ url
+      navigateTo sesId url
       allCbs <- findElements sesId $ CSS "input[type='checkbox']"
       forM_ allCbs $ \cb -> do
         before <- isElementSelected sesId cb
@@ -494,7 +494,7 @@ demoGetPageSourceScreenShot =
     action :: Session -> DemoActions -> HttpActions -> IO ()
     action sesId MkDemoActions {..} MkHttpActions {..} = do
       url <- indexUrl
-      navigateTo sesId $ url
+      navigateTo sesId url
       logTxt "!!!!! Page Source !!!!!"
       logShowM "page source" $ getPageSource sesId
 
@@ -513,7 +513,7 @@ demoPrintPage =
     action :: Session -> DemoActions -> HttpActions -> IO ()
     action sesId MkDemoActions {..} MkHttpActions {..} = do
       url <- indexUrl
-      navigateTo sesId $ url
+      navigateTo sesId url
       -- pdf (encoded string)
       logM "print page" $ printPage sesId
 
@@ -528,7 +528,7 @@ demoExecuteScript =
     action :: Session -> DemoActions -> HttpActions -> IO ()
     action sesId MkDemoActions {..} MkHttpActions {..} = do
       url <- indexUrl
-      navigateTo sesId $ url
+      navigateTo sesId url
       logShowM "executeScript" . executeScript sesId $
         MkScript
           { script = "return arguments[0];",
@@ -604,7 +604,7 @@ demoAlerts =
     action :: Session -> DemoActions -> HttpActions -> IO ()
     action sesId MkDemoActions {..} MkHttpActions {..} = do
       url <- promptUrl
-      navigateTo sesId $ url
+      navigateTo sesId url
 
       alert <- findElement sesId $ XPath "//button[@id='alertBtn']"
       elementClick sesId alert
@@ -636,7 +636,7 @@ demoPointerNoneActions =
     action :: Session -> DemoActions -> HttpActions -> IO ()
     action sesId MkDemoActions {..} MkHttpActions {..} = do
       url <- indexUrl
-      navigateTo sesId $ url
+      navigateTo sesId url
 
       let pointer =
             MkActions
@@ -663,7 +663,7 @@ demoPointerNoneActions =
                           },
                         Move
                           { origin = Viewport,
-                            duration = Just $ 2_000,
+                            duration = Just 2_000,
                             x = 150,
                             y = 150,
                             width = Just 2,
@@ -698,8 +698,8 @@ demoPointerNoneActions =
                   { id = "NullAction",
                     noneActions =
                       [ Nothing,
-                        Just $ 1_000,
-                        Just $ 2_000,
+                        Just 1_000,
+                        Just 2_000,
                         Nothing,
                         Nothing
                       ]
@@ -716,7 +716,7 @@ demoKeyAndReleaseActions =
     action :: Session -> DemoActions -> HttpActions -> IO ()
     action sesId MkDemoActions {..} MkHttpActions {..} = do
       url <- loginUrl
-      navigateTo sesId $ url
+      navigateTo sesId url
       usr <- findElement sesId $ CSS "#username"
       elementClick sesId usr
 
@@ -758,7 +758,7 @@ demoWheelActions =
     action :: Session -> DemoActions -> HttpActions -> IO ()
     action sesId MkDemoActions {..} MkHttpActions {..} = do
       url <- infiniteScrollUrl
-      navigateTo sesId $ url
+      navigateTo sesId url
 
       let wheel =
             MkActions
@@ -771,7 +771,7 @@ demoWheelActions =
                             y = 10,
                             deltaX = 400,
                             deltaY = 4000,
-                            duration = Just $ 4_000
+                            duration = Just 4_000
                           },
                         PauseWheel $ Just 1000,
                         Scroll
@@ -780,7 +780,7 @@ demoWheelActions =
                             y = 10,
                             deltaX = -400,
                             deltaY = -4000,
-                            duration = Just $ 4_000
+                            duration = Just 4_000
                           }
                       ]
                   }
@@ -803,12 +803,12 @@ demoError =
       -- reset timeouts so we don't wait too long for our failure
       setTimeouts sesId $
         MkTimeouts
-          { pageLoad = Just $ 30_000,
-            script = Just $ 11_000,
-            implicit = Just $ 1_000
+          { pageLoad = Just 30_000,
+            script = Just 11_000,
+            implicit = Just 1_000
           }
       url <- inputsUrl
-      navigateTo sesId $ url
+      navigateTo sesId url
 
       -- if the runner has mapped the error as expected (using parseWebDriverError) we expect it to rethrow the text of the mapped webdriver error
       -- including  the text:

@@ -34,16 +34,16 @@ fallbackExtendCommandDemo =
 
       logTxt "Demo 1: Navigate using typed command with extension"
       logTxt "Creating Navigate command with extra 'customProperty' field"
-      
+
       let navigateCmd = API.browsingContextNavigate $ MkNavigate
             { context = bc,
               url,
               wait = Nothing
             }
-      
+
           extraProps = KM.fromList [("customProperty", String "this will be ignored by the driver")]
           extendedCmd = extendLoosenCommand extraProps navigateCmd
-      
+
       logShow "Extended command (with extra property)" extendedCmd
       pause
 
@@ -65,23 +65,23 @@ fallbackOffSpecCommandDemo =
 
       logTxt "Demo 2: Navigate using mkAnyCommand with raw Aeson Object"
       logTxt "Constructing navigation parameters manually as JSON object"
-      
+
       let MkBrowsingContext contextId = bc
           navParams = KM.fromList
             [ ("context", String contextId),
               ("url", String url.url),
               ("customProperty", String "this will also be ignored by the driver")
             ]
-      
+
           unknownNav = mkOffSpecCommand "browsingContext.navigate" navParams
-      
+
       logShow "Any command (raw object)" unknownNav
       logShowM "Unknown navigate result" $ sendCommand unknownNav
       pause
 
       logTxt "Sending command via sendAnyCommand'..."
-      resultObj <- sendOffSpecCommand' (MkJSUInt 101) "browsingContext.navigate" navParams 
-      
+      resultObj <- sendOffSpecCommand' (MkJSUInt 101) "browsingContext.navigate" navParams
+
       logShow "Navigation result object" resultObj
       pause
 
@@ -92,8 +92,8 @@ newtype GetTreeResultContextOnly = MkGetTreeResultContextOnly
 
 instance FromJSON GetTreeResultContextOnly
 
-data ContextOnly = MkContextOnly
-  { 
+newtype ContextOnly = MkContextOnly
+  {
     context :: BrowsingContext
   }
   deriving (Show, Eq, Generic)
@@ -115,8 +115,8 @@ fallbackCommandCoercionsDemo =
       pause
 
       logTxt "Return a different type with compatible JSON (coerceCommand)"
-      logShowM 
-        "Get tree result - coerced to JSON compatible GetTreeResultContextOnly" 
+      logShowM
+        "Get tree result - coerced to JSON compatible GetTreeResultContextOnly"
           $ sendCommand . coerceCommand @_ @GetTreeResultContextOnly $ API.browsingContextGetTree (MkGetTree Nothing Nothing)
       pause
 
@@ -137,15 +137,15 @@ fallbackSubscribeOffSpecEventDemo =
 
       logTxt "Demo 3: Subscribe to browsingContext.navigationStarted using subscribeOffSpecMany"
       logTxt "This demonstrates subscribing to events as unknown types"
-      
+
       let unknownEventType = MkOffSpecSubscriptionType "browsingContext.navigationStarted"
-      
+
       (unknownEventFired, waitUnknownEventFired) <- timeLimitLog' "navigationStarted (unknown subscription)" (10 * seconds) unknownEventType
       
       subId <- subscribeOffSpecMany
         [unknownEventType]
         unknownEventFired
-      
+
       logShow "Subscription ID" subId
       pause
 
@@ -177,13 +177,13 @@ fallbackSubscribeOffSpecEventFilteredDemo =
 
       logTxt "Demo 4: Subscribe using subscribeOffSpecMany' with context filtering"
       logTxt "Creating a second browsing context for comparison"
-      
+
       bc2 <- newWindowContext utils bidi
       pause
 
       logTxt $ "Subscribing to navigationStarted events ONLY for first context: " <> txt bc
       let unknownEventType = MkOffSpecSubscriptionType "browsingContext.navigationStarted"
-      
+
       (unknownEventFired, waitUnknownEventFired) <- timeLimitLog' "navigationStarted (filtered unknown subscription)" (10 * seconds) unknownEventType
       
       subId <- subscribeOffSpecMany'
@@ -191,7 +191,7 @@ fallbackSubscribeOffSpecEventFilteredDemo =
         []    -- No user context filter
         [unknownEventType]
         unknownEventFired
-      
+
       logShow "Subscription ID" subId
       pause
 
@@ -202,7 +202,7 @@ fallbackSubscribeOffSpecEventFilteredDemo =
           wait = Nothing
         }
       logShow "Navigation result (first context)" navResult1
-      
+
       logTxt "Waiting for event..."
       waitUnknownEventFired
 
@@ -217,4 +217,4 @@ fallbackSubscribeOffSpecEventFilteredDemo =
 
       logTxt "Unsubscribing from filtered unknown event"
       unsubscribe subId
-      
+
