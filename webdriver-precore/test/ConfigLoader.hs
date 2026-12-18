@@ -19,6 +19,7 @@ import Data.Text.IO qualified as T
 import DebugConfig (debugConfig)
 #else
 import Control.Monad (unless)
+import Data.Functor ((<&>))
 import Data.Text as T (Text, pack, unlines)
 import Dhall (auto, input)
 import IOUtils (findWebDriverRoot)
@@ -100,7 +101,7 @@ readConfig =
 
 userPath :: IO FilePath
 userPath =
-  configDir >>= pure . (flip combine) "config.dhall"
+  configDir <&> flip combine "config.dhall"
 #endif
 
 loadConfig :: IO Config

@@ -45,14 +45,12 @@ logCall driverUrl port da cmd = do
 run :: forall r. (FromJSON r) => Url 'Http -> Int -> DemoActions -> Command r -> IO r
 run driverUrl port da@MkDemoActions {logShow} cmd = do
   rsp <- logCall driverUrl port da cmd
-  r <-
-    catchAny
+  catchAny
       (parseResultIO rsp)
       ( \e ->
           logShow "Command Execution Failed" e
             >> throw e
       )
-  pure r
 
 logCommand :: DemoActions -> Command r -> IO ()
 logCommand da@MkDemoActions {logShow} cmd = do

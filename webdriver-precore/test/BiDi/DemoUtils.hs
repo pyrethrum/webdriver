@@ -8,6 +8,7 @@ import Config (Config (..))
 import ConfigLoader (loadConfig)
 import Const (Timeout (..), milliseconds, seconds)
 import Control.Exception (Exception, SomeException, catch, throwIO, try)
+import Control.Monad (void)
 import Data.Function ((&))
 import Data.Text (Text, isInfixOf, unpack)
 import Data.Text qualified as T
@@ -99,7 +100,7 @@ runDemoFail :: Word64 -> Word64 -> Word64 -> BiDiDemo -> IO ()
 runDemoFail failSendCount failGetCount failEventCount dmo = loadConfig >>= \c -> runDemoFail' c failSendCount failGetCount failEventCount dmo
 
 runDemoFail' :: Config -> Word64 -> Word64 -> Word64 -> BiDiDemo -> IO ()
-runDemoFail' config failSendCount failGetCount failEventCount dmo = runDemo'' (withBidiFailTest failSendCount failGetCount failEventCount) config dmo
+runDemoFail' config failSendCount failGetCount failEventCount = runDemo'' (withBidiFailTest failSendCount failGetCount failEventCount) config
 
 newWindowContext :: DemoActions -> BiDiActions -> IO BrowsingContext
 newWindowContext MkDemoActions {..} MkBiDiActions {..} = do
@@ -130,7 +131,7 @@ rootContext MkDemoActions {..} MkBiDiActions {..} = do
   tree <- browsingContextGetTree $ MkGetTree Nothing Nothing
   logShow "Browsing context tree" tree
   case tree of
-    MkGetTreeResult (info : _) -> pure $ info.context
+    MkGetTreeResult (info : _) -> pure info.context
     _ -> error "No browsing contexts found"
 
 -- | Custom exception for text validation failures
@@ -162,11 +163,9 @@ chkDomContains' timeout pause' MkDemoActions {..} MkBiDiActions {..} bc expected
                 actualText = ""
               }
         else do
-          result <-
-            (validateDomText >> pure ()) `catch` \(_ :: TextValidationError) -> do
+          void validateDomText `catch` \(_ :: TextValidationError) -> do
               pauseAtLeast pause'
               checkLoop endTime
-          pure result
 
     validateDomText :: IO ()
     validateDomText = do
@@ -244,7 +243,7 @@ expectError testName failTest action = do
               <> "\n"
               <> " Expected Fragment was: "
               <> "\n"
-              <> toText failTest 
+              <> toText failTest
               <> "\n"
               <> "Actual Error was:"
               <> "\n"

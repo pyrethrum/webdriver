@@ -1,5 +1,5 @@
 module RuntimeConst
-  ( 
+  (
     httpCapabilities,
     httpFullCapabilities
   )
@@ -16,7 +16,7 @@ import WebDriverPreCore.HTTP.Protocol as WPC
 import Prelude as P
   ( Maybe (..),
     ($),
-    (<>), 
+    (<>),
     null
   )
 
@@ -27,7 +27,7 @@ import Prelude as P
 httpCapabilities :: Config -> Capabilities
 httpCapabilities MkConfig {browser} =
   MkCapabilities
-    { browserName = Just $ if (isFirefox browser) then WPC.Firefox else WPC.Chrome,
+    { browserName = Just $ if isFirefox browser then WPC.Firefox else WPC.Chrome,
       browserVersion = Nothing,
       platformName = Nothing,
       acceptInsecureCerts = Nothing,
@@ -46,8 +46,8 @@ httpCapabilities MkConfig {browser} =
                   firefoxProfile = Nothing,
                   firefoxLog = Nothing
                 }
-              where 
-                headlessArgs = if headless then  ["--headless"] else []
+              where
+                headlessArgs = (["--headless" | headless])
                 profileArgs = case profilePath of
                   Just path -> ["--profile", path]
                   Nothing -> []
@@ -68,7 +68,7 @@ httpCapabilities MkConfig {browser} =
                   chromeWindowTypes = Nothing
                 }
     }
- 
+
 
 
 httpFullCapabilities :: Config -> FullCapabilities

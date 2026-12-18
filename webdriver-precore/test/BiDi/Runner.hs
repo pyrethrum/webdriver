@@ -272,7 +272,7 @@ applySubscriptions _log obj subscriptions = do
 
   -- log $ "Parsed event: " <> txt eventProps
   subs <- readTVarIO subscriptions
-  traverse_ (applySubscription (coerce method) params fullObj) ((.subscription) <$> subs)
+  traverse_ (applySubscription (coerce method) params fullObj . (.subscription)) subs
 
 applySubscription :: SocketSubscriptionType -> Value -> Value -> SocketSubscription -> IO ()
 applySubscription subType params fullObj =
@@ -400,12 +400,12 @@ failMessageActions a failSendCount failGetCount failEventCount =
           eventHandler = eventHandler' 1
         }
 
-failAction :: Text -> Word64 -> (a -> IO ()) -> IO ((a -> IO ()))
+failAction :: Text -> Word64 -> (a -> IO ()) -> IO (a -> IO ())
 failAction lbl failCallCount action = do
   counterVar' <- counterVar
   let counter = mkAtomicCounter counterVar'
   pure $ \a -> do
-    n <- atomically $ counter
+    n <- atomically counter
     if (coerce n :: Word64) == failCallCount
       then do
         fail $ "Forced failure for testing: " <> unpack lbl <> " (call #" <> show n <> ")"

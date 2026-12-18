@@ -5,7 +5,7 @@ Description : Deprecated in favour of "WebDriverPreCore.HTTP.API"
 
 -}
 
-module WebDriverPreCore.HTTP.SpecDefinition 
+module WebDriverPreCore.HTTP.SpecDefinition
   {-# DEPRECATED "Deprecated in favour of \"WebDriverPreCore.HTTP.API\". SpecDefinition module will be removed in a future release ~ 2027-02-01. See ChangeLog.md for upgrade instructions" #-}
   ( -- * The HttpSpec Type
     HttpSpec (..),
@@ -192,7 +192,7 @@ fromBodyValue expectNull body =
       fail $
         unpack $
           "Null value expected but got:\n" <> jsonToText val
-    parseJSON $ val
+    parseJSON val
 
 instance (Show a) => Show (HttpSpec a) where
   show :: HttpSpec a -> String
@@ -430,7 +430,7 @@ executeScript sessionId script = post "Execute Script" (sessionUri2 sessionId "e
 --
 -- @POST 	\/session\/{session id}\/execute\/async 	Execute Async Script@
 executeScriptAsync :: Session -> Script -> HttpSpec Value
-executeScriptAsync sessionId script = post "Execute Async Script" (sessionUri2 sessionId "execute" "async") script
+executeScriptAsync sessionId = post "Execute Async Script" (sessionUri2 sessionId "execute" "async")
 
 -- |
 --
@@ -883,13 +883,13 @@ window :: Text
 window = "window"
 
 windowUri1 :: Session -> Text -> UrlPath
-windowUri1 sr sp = sessionUri2 sr window sp
+windowUri1 sr = sessionUri2 sr window
 
 elementUri1 :: Session -> ElementId -> Text -> UrlPath
-elementUri1 s er ep = sessionUri3 s "element" er.id ep
+elementUri1 s er = sessionUri3 s "element" er.id
 
 elementUri2 :: Session -> ElementId -> Text -> Text -> UrlPath
-elementUri2 s er ep ep2 = sessionUri4 s "element" er.id ep ep2
+elementUri2 s er = sessionUri4 s "element" er.id
 
 newSessionUrl :: UrlPath
 newSessionUrl = MkUrlPath [session]

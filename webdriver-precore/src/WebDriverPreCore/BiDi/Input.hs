@@ -150,7 +150,7 @@ instance ToJSON PointerType where
     PenPointer -> "pen"
     TouchPointer -> "touch"
 
-data Pointer = MkPointer
+newtype Pointer = MkPointer
   { pointerType :: Maybe PointerType -- default "mouse"
   }
   deriving (Show, Eq, Generic)
@@ -196,7 +196,7 @@ instance ToJSON PointerSourceAction where
             [ "type" .= "pointerDown",
               "button" .= button
             ] ++ [(k, v) | (k, v) <- Data.Aeson.KeyMap.toList props]
-        _ -> 
+        _ ->
           object
             [ "type" .= "pointerDown",
               "button" .= button
@@ -213,10 +213,10 @@ instance ToJSON PointerSourceAction where
             [ "type" .= "pointerMove",
               "x" .= x,
               "y" .= y
-            ] 
+            ]
             <> catMaybes [opt "duration" duration, opt "origin" origin]
             ++ [(k, v) | (k, v) <- Data.Aeson.KeyMap.toList props]
-        _ -> 
+        _ ->
           object $
             [ "type" .= "pointerMove",
               "x" .= x,

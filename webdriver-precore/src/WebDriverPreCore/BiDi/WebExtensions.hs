@@ -1,6 +1,3 @@
-{-# LANGUAGE DeriveAnyClass #-}
-{-# LANGUAGE DerivingStrategies #-}
-
 module WebDriverPreCore.BiDi.WebExtensions
   ( WebExtensionID (..),
     WebExtensionInstall (..),
@@ -81,7 +78,7 @@ instance ToJSON WebExtensionUninstall where
 -- ######### Local #########
 
 -- | Represents a command to install a web extension
-data WebExtensionResult = WebExtensionInstallResult
+newtype WebExtensionResult = WebExtensionInstallResult
   { extension :: WebExtensionID
   }
   deriving (Show, Eq, Generic, ToJSON)
