@@ -199,7 +199,7 @@ runHttpAction actions@MkLocateActions {catch} opts mRootId locateAction loc = do
       p.trace (Prepared loc compoundLoc)
       catch
         ( catch
-            (bimap (addLocToException loc) id <$> locateAction p compoundLoc)
+            (first (addLocToException loc) <$> locateAction p compoundLoc)
             (pure . Left . addLocToException loc . DriverException)
         )
         (pure . Left . addLocToException loc . DriverException)
@@ -281,7 +281,7 @@ locateLeaf prms rolesSecondPass lc loc = do
     findElms :: m [ElementId]
     findElms = do
       ids <- case lc of
-        FindFirst -> fmap LST.singleton $ prms.findElement httpSelector
+        FindFirst -> LST.singleton <$> prms.findElement httpSelector
         FindAll -> prms.findElements httpSelector
       prms.trace $ LeafLocate httpSelector lc ids
       pure ids
@@ -321,7 +321,7 @@ locateElmsUnchecked actions leafCardinality rolesSecondPass loc =
         initial <- locateAll' rolesSecondPass l
         foldM step initial ls
       LI.AnyC {elms = locs} ->
-        join <$> traverse (\l -> locateAll' rolesSecondPass l) (toList locs)
+        join <$> traverse (locateAll' rolesSecondPass) (toList locs)
   where
     locateAll' = locateElmsUnchecked actions FindAll
 

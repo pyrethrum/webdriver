@@ -3,25 +3,19 @@ module HTTP.BaseLocateTest where
 import Common.BaseLocateTest 
 import Common.SessionInit (WDSession, closeWDSession, getWDSession)
 import Common.TastyEval qualified as TE
-import Common.WebDriver.Effect (WebDriver)
+import Common.WebDriver.Effect (WebDriver, locate, navigateTo)
 import Common.WebDriver.InterpreterHttp qualified as Interp
 import Data.Text (Text, unpack)
 import Effectful (Eff, (:>))
 import Effectful.Error.Dynamic (Error)
 import HTTP.Runner (HttpBaseEffs, runWith)
-import Test.Tasty (TestTree, inOrderTestGroup, withResource)
+import Test.Tasty (TestTree, inOrderTestGroup, testGroup, withResource)
 import WebDriverPreCore.Extended.HTTP.Base.Protocol (ElementId)
 import WebDriverPreCore.Extended.HTTP.Locate qualified as L
 import Prelude
 
-import Common.Utils (beforeAll_)
-import Common.WebDriver.Effect
-  ( locate,
-    navigateTo,
-  )
-import Common.Utils (locateChkAutoId)
+import Common.Utils (beforeAll_, locateChkAutoId)
 import Common.Utils qualified as TU
-import Test.Tasty (testGroup)
 import Test.Tasty.HUnit (testCase)
 import WebDriverPreCore.Extended.Locators as LS
 import WebDriverPreCore.Test.TestData
@@ -86,7 +80,7 @@ tests =
         interp = interpHttp
 
     interpHttp :: L.LocateOpts -> forall a. Eff (WebDriver ElementId : HttpBaseEffs) a -> Eff HttpBaseEffs a
-    interpHttp opts = Interp.runWebDriverHttp opts
+    interpHttp = Interp.runWebDriverHttp
 
     viewportTests :: IO WDSession -> TestTree
     viewportTests ses =

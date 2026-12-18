@@ -51,8 +51,7 @@ runBiDi MkWDSession {loggerEnv, websocketUrl} action = do
   runEff
     $ runWaitPrimative
     $ runLogger loggerEnv
-    $ withBiDiSession bidiUrl
-    $ action
+    $ withBiDiSession bidiUrl action
 
 type BiDiTestEff = Eff '[WebDriverBiDi, Logger, WaitPrimative, IOE]
 
@@ -94,11 +93,9 @@ acquireBiDiResources = do
 -- next run with @\"Session is already started\"@).
 releaseBiDiResources :: BiDiResources -> IO ()
 releaseBiDiResources MkBiDiResources {wdSession = ws@MkWDSession {loggerEnv}, biDiHandle} =
-  ( runEff
-      $ runWaitPrimative
+  runEff (runWaitPrimative
       $ runLogger loggerEnv
-      $ releaseBiDiSession biDiHandle
-  )
+      $ releaseBiDiSession biDiHandle)
     `finally` closeWDSession ws
 
 -- | Run a group of tests sharing one HTTP session and BiDi WebSocket.

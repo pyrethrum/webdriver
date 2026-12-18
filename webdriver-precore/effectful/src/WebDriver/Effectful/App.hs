@@ -42,7 +42,7 @@ import WebDriver.Effectful.BiDi.Base.Interpreter (runWebDriverBiDi)
 --
 -- For convenience, 'withHttpSession' provides a bracket version.
 acquireHttpSession :: forall es. (IOE :> es, Logger :> es, Error ParseFailure :> es) => HttpEndpoint -> EC.HttpCapabilities -> Eff es HttpSessionResponse
-acquireHttpSession endpoint caps = ES.newHttpSession (httpRunner endpoint) caps
+acquireHttpSession endpoint = ES.newHttpSession (httpRunner endpoint)
 
 httpRunner :: forall es a. (IOE :> es, Logger :> es, Error ParseFailure :> es, FromJSON a) => HttpEndpoint -> Command a -> Eff es a
 httpRunner endpoint = callWebDriver endpoint logDebug >=> throwLeft throwError
@@ -63,7 +63,7 @@ withHttpSession endpoint caps action =
   bracket
     (flip MkHttpParams endpoint . (.session) <$> acquireHttpSession endpoint caps)
     releaseHttpSession
-    (flip runWebDriverHttp action)
+    (`runWebDriverHttp` action)
 
 -- | Create an HTTP session, run an action inside the 'WebDriverHttp' effect,
 -- then delete the session on completion or error.

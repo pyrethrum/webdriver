@@ -39,11 +39,11 @@ bindRight' ::
   -- | bind right action
   (a -> m (Either e b)) ->
   -- | input either value
-  (Either e' a) ->
+  Either e' a ->
   m (Either e b)
 bindRight' f = either (pure . Left . f)
 
-bindRight :: (Monad m) => (a -> m (Either e b)) -> (Either e a) -> m (Either e b)
+bindRight :: (Monad m) => (a -> m (Either e b)) -> Either e a -> m (Either e b)
 bindRight = bindRight' id
 
 -- | Logs exceptions thrown in a thread and rethrows synchronous exceptions
@@ -77,7 +77,7 @@ catchLog' rethrowSynchExceptions logger name action =
                   logger $ name <> " thread cancelled"
                   throwIO e,
                 Handler $ \(e :: SomeException) -> do
-                  logger $ "Exception thrown in " <> name <> " thread" <> ": " <> (pack $ displayException e)
+                  logger $ "Exception thrown in " <> name <> " thread" <> ": " <> pack (displayException e)
                   when rethrowSynchExceptions $ throwIO e
               ]
 

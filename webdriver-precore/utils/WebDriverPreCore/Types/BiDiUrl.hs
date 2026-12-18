@@ -31,7 +31,7 @@ parseBiDiUrl url = do
       port <- readMaybe . T.unpack =<< T.stripPrefix ":" portStr
       pure $ MkBiDiUrl {host, port, path}
 
-data SocketConnectionException
+newtype SocketConnectionException
   = MkSocketConnectionException Text
   deriving (Show, Eq)
 

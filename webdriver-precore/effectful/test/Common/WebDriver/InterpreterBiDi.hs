@@ -92,7 +92,7 @@ setFirstWindowState named = do
 -- | Resolve a located node into a 'SharedReference' for use as a start node.
 requireSharedRef :: Locator -> NodeRemoteValue -> Either LocateException SharedReference
 requireSharedRef loc node =
-  (nodeToSharedRef node)
+  nodeToSharedRef node
     & maybe
       (Left $ ElementNotFound {description = "Cannot resolve element to a BiDi shared reference", locator = loc})
       Right

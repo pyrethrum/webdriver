@@ -28,6 +28,7 @@ where
 import Actions (Actions (..))
 import Actions qualified
 import Control.Exception (Exception, SomeException, bracket, catch, throwIO, try)
+import Control.Monad (void)
 import Data.Aeson (FromJSON)
 import Data.Text (Text, isInfixOf, unpack)
 import Data.Text qualified as T
@@ -126,7 +127,7 @@ rootContext MkDemoActions {..} MkActions {..} = do
   tree <- browsingContextGetTree $ MkGetTree Nothing Nothing
   logShow "Browsing context tree" tree
   case tree of
-    MkGetTreeResult (info : _) -> pure $ info.context
+    MkGetTreeResult (info : _) -> pure info.context
     _ -> error "No browsing contexts found"
 
 -- | Create a new window context
@@ -183,11 +184,9 @@ chkDomContains' timeout pause' MkDemoActions {..} MkActions {..} bc expectedText
                 actualText = ""
               }
         else do
-          result <-
-            (validateDomText >> pure ()) `catch` \(_ :: TextValidationError) -> do
+          void validateDomText `catch` \(_ :: TextValidationError) -> do
               pauseAtLeast pause'
               checkLoop endTime
-          pure result
 
     validateDomText :: IO ()
     validateDomText = do

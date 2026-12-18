@@ -256,7 +256,7 @@ loopActions logger MkMessageActions {..} =
       eventLoop = asyncLoop "EventHandler" eventHandler
     }
   where
-    asyncLoop name action = loopForever logger name action
+    asyncLoop = loopForever logger
 
 -- | Open a raw TCP socket and perform the WebSocket client handshake.
 openClientConn :: Text -> Int -> Text -> IO (NS.Socket, WSStream.Stream, Connection)
@@ -290,7 +290,7 @@ applySubscriptions log' obj subscriptions = do
         . log'
         $ "Not an event message: " <> msgType
       subs <- readTVarIO subscriptions
-      traverse_ (applySubscription (MkSocketSubscriptionType method) params fullObj) ((.subscription) <$> subs)
+      traverse_ (applySubscription (MkSocketSubscriptionType method) params fullObj . ((.subscription))) subs
 
 -- | Event properties parsed from a message
 data EventProps = MkEventProps

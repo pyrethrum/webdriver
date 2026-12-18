@@ -239,17 +239,15 @@ bidiDemos cfg =
                 ],
               run
                 "Session - firefox only"
-                ( if browserType == Firefox'
-                    then
-                      [ -- todo: - calling `session.end` on the test BiDi runner throws `ConnectionClosed` when
-                        -- the server closes the WebSocket after session termination - needs orchestration
-                        -- fix in bidi runner when sesssion is closed
-                        expectFail
-                          [Firefox']
-                          "Ending a session started with WebDriver classic is not supported"
-                          Session.sessionEndDemo
-                      ]
-                    else []
+                ( [ -- todo: - calling `session.end` on the test BiDi runner throws `ConnectionClosed` when
+                    -- the server closes the WebSocket after session termination - needs orchestration
+                    -- fix in bidi runner when sesssion is closed
+                    expectFail
+                      [Firefox']
+                      "Ending a session started with WebDriver classic is not supported"
+                      Session.sessionEndDemo
+                      | browserType == Firefox'
+                  ]
                 ),
               run
                 "Storage"

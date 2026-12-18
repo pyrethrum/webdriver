@@ -225,7 +225,7 @@ mkDefaults :: (MatchType -> CaseSensitivity -> Text -> Locator) -> Text -> Locat
 mkDefaults constructor val = constructor (deriveMatch val) CaseSensitive val
 
 mkStarts :: (MatchType -> CaseSensitivity -> Text -> Locator) -> Text -> Locator
-mkStarts constructor val = constructor Starts CaseInsensitive val
+mkStarts constructor = constructor Starts CaseInsensitive
 
 elmClass :: Text -> Locator
 elmClass = mkDefaults elmClass'

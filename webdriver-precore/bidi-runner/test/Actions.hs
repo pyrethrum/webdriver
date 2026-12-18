@@ -437,7 +437,7 @@ mkActions runner@(MkBiDiRunner {run, socketActions, runWithId, runOffSpecWithId}
     sessionSubscribe' = run . API.sessionSubscribe
 
     sessionUnsubscribe' :: SessionUnsubscribe -> IO ()
-    sessionUnsubscribe' unsub = Runner.unsubscribe socketActions sessionUnsubscribe'' unsub
+    sessionUnsubscribe' = Runner.unsubscribe socketActions sessionUnsubscribe''
       where
         sessionUnsubscribe'' = run . API.sessionUnsubscribe
 

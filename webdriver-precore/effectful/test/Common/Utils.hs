@@ -45,7 +45,7 @@ where
 
 import Common.WebDriver.Effect (WebDriver)
 import Common.WebDriver.Effect qualified as E
-import Control.Monad (unless, (>=>))
+import Control.Monad (unless, void, (>=>))
 import Data.Aeson (Value (String))
 import Data.Function ((&))
 import Data.List (singleton)
@@ -54,13 +54,18 @@ import Data.Text qualified as T
 import Effectful
 import Effectful.Error.Dynamic
 import Test.Tasty (TestTree, withResource)
-import WebDriverPreCore.Extended.Locators (CaseSensitivity (..), MatchType (..), LocateException)
-import WebDriverPreCore.Extended.Locators (Locator, attribute')
+import WebDriverPreCore.Extended.Locators
+  ( CaseSensitivity(..),
+    MatchType(..),
+    LocateException,
+    Locator,
+    attribute'
+  )
 import WebDriverPreCore.Utils.Utils (txt)
 import Prelude hiding (fail)
 
 beforeAll_ :: forall a. IO a -> TestTree -> TestTree
-beforeAll_ action tree = withResource (action >> pure ()) (\_ -> pure ()) (\_ -> tree)
+beforeAll_ action tree = withResource (void action) (\_ -> pure ()) (const tree)
 
 -- ################ Error Conversion ################
 
@@ -108,10 +113,9 @@ outerHtmls = tryError . traverse getOuterHtml
 -- | Format outer HTMLs as a single text with separators
 outerHtmlsFormatted :: (WebDriver elm :> es, Error Text :> es) => [elm] -> Eff es Text
 outerHtmlsFormatted elms =
-  ( either
+  either
       (\l -> "Failed to get outer HTMLs:\n" <> txt l)
       (T.intercalate "\n---------\n")
-  )
     <$> outerHtmls elms
 
 -- ################ Checks ################
@@ -181,8 +185,7 @@ locatAllChkAutoId ::
   Locator ->
   Text ->
   Eff es ()
-locatAllChkAutoId loc expctd =
-  locateAllChkAttr @elm loc "auto-id" expctd
+locatAllChkAutoId loc = locateAllChkAttr @elm loc "auto-id"
 
 locateChkAutoId ::
   forall elm es.
@@ -190,8 +193,7 @@ locateChkAutoId ::
   Locator ->
   Text ->
   Eff es ()
-locateChkAutoId loc expctd =
-  locateChkAttr @elm loc "auto-id" expctd
+locateChkAutoId loc = locateChkAttr @elm loc "auto-id"
 
 locateChkAll ::
   forall elm es.
@@ -241,7 +243,7 @@ chkCount :: (Error Text :> es) => Text -> Int -> [a] -> Eff es ()
 chkCount msg expected actual =
   unless
     (expected == actualCount)
-    (fail $ (if (T.null msg) then "" else msg <> "\n") <> "Expected " <> txt expected <> " elements but got " <> txt actualCount)
+    (fail $ (if T.null msg then "" else msg <> "\n") <> "Expected " <> txt expected <> " elements but got " <> txt actualCount)
   where
     actualCount = length actual
 

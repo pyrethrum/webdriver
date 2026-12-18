@@ -81,10 +81,10 @@ selectNodes root sel =
     Match {domClass} ->
       flatten root
         & filter (elem domClass . (.classes))
-    Or' {locs} -> nub . concat $ selectNodes root <$> locs
+    Or' {locs} -> nub (concatMap (selectNodes root) locs)
     And' {locs} -> foldSelections root locs
     Under {parentLoc, descendantLoc} ->
-      nub . concat $ selectUnder descendantLoc <$> (selectNodes root parentLoc)
+      nub (concatMap (selectUnder descendantLoc) (selectNodes root parentLoc))
 
 -- Evaluate a selection against a subtree and return matching node ids.
 selectIds :: Node -> AbsLoc -> [Text]
@@ -120,8 +120,7 @@ sanityChk' node message expected selection =
     chkListContentEq message expected actual
 
 sanityChk :: Text -> [Text] -> AbsLoc -> TestTree
-sanityChk message expected selection =
-  sanityChk' sanityNode message expected selection
+sanityChk = sanityChk' sanityNode
 
 sanityNode :: Node
 sanityNode =

@@ -69,7 +69,7 @@ testPath filename =
   pack . (</> filename) <$> testFilesDir
 
 fileUrl :: MonadIO m => FilePath -> m URL
-fileUrl fp = MkUrl . ((<>) "file://") <$> testPath fp
+fileUrl fp = MkUrl . ("file://" <>) <$> testPath fp
 
 -- | Get absolute file path for upload test files
 uploadFilePath :: MonadIO m => FilePath -> m Text

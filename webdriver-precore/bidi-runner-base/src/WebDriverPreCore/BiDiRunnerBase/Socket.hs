@@ -105,7 +105,7 @@ mkSocketActions c =
       getNext = readTChan c.receiveChan,
       takeCommandSlot = takeTMVar c.commandSlot,
       releaseCommandSlot = void (tryPutTMVar c.commandSlot ()),
-      registerSubscription = \sub subid -> registerSubscription' c.subscriptions sub subid,
+      registerSubscription = registerSubscription' c.subscriptions,
       unregisterSubscription = unregisterSubscription' c.subscriptions
     }
   where
@@ -124,7 +124,7 @@ sendCommandNoWait' ::
   JSUInt ->
   m Request
 sendCommandNoWait' MkSocketActions {send} command id = do
-  (atomically $ send payload)
+  atomically (send payload)
     `catch` \(e :: SomeException) -> do
       throwM . userError $
         "Send command failed: \n"
@@ -226,7 +226,7 @@ unregisterSubscription' :: TVar [RegisteredSubscription m] -> SocketUnregister -
 unregisterSubscription' allSubs unsub =
   case unsub of
     UnregisterById {subscriptionIds = subs} ->
-      modifyTVar' allSubs $ filter (\s -> not (s.subscriptionId `elem` subs))
+      modifyTVar' allSubs $ filter (\s -> s.subscriptionId `notElem` subs)
     UnregisterByAttributes {subscriptionTypes = unregTypes} ->
       modifyTVar' allSubs $
         filter (not . subscriptionIsEmpty . (.subscription))

@@ -122,8 +122,7 @@ callWebDriverResponse' ::
   (Text -> m ()) ->
   HttpRequest ->
   m HttpResponse
-callWebDriverResponse' endpoint logger request =
-  runHttpRequest endpoint logger request
+callWebDriverResponse' = runHttpRequest
 
 -- | Convert a typed 'Command' to a raw 'HttpRequest'.
 commandToRequest :: Command r -> HttpRequest
@@ -182,5 +181,5 @@ parseResult body =
 -- | Extract the @value@ property from a WebDriver JSON response
 valueParser :: Value -> Maybe Value
 valueParser = \case
-  Object obj -> parseMaybe (\o -> o .: "value") obj
+  Object obj -> parseMaybe (.: "value") obj
   _ -> Nothing

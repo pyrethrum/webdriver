@@ -109,7 +109,7 @@ runWebDriverHttp MkHttpParams {session = sess, endpoint} = interpret $ \_localEn
     run action = action runner sess
 
     run1 :: forall r p. (FromJSON r) => (Runner Command (Eff es) r -> Session -> p -> (Eff es) r) -> p -> Eff es r
-    run1 action p = action runner sess p
+    run1 action = action runner sess
 
     run2 :: forall r p1 p2. (FromJSON r) => (Runner Command (Eff es) r -> Session -> p1 -> p2 -> (Eff es) r) -> p1 -> p2 -> Eff es r
     run2 action = action runner sess

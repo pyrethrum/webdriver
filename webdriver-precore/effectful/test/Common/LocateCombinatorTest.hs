@@ -13,7 +13,7 @@ import Common.WebDriver.Effect (WebDriver, executeScript, getAttribute, locateAl
 import Control.Exception (SomeException, displayException, throwIO, try)
 import Control.Monad (replicateM)
 import Data.Aeson (toJSON)
-import Data.Bifunctor (Bifunctor (first))
+import Data.Bifunctor (Bifunctor (first, second))
 import Data.Function ((&))
 import Data.List (find, nub, sort, (\\))
 import Data.List.NonEmpty (NonEmpty (..))
@@ -339,7 +339,7 @@ classLoc = elmClass' Full CaseInsensitive . txt
 
 nodeToHtml :: Node -> Text
 nodeToHtml node = case node of
-  Div {children} -> "<div " <> idAndClasses <> ">" <> (T.concat $ nodeToHtml <$> children) <> "</div>"
+  Div {children} -> "<div " <> idAndClasses <> ">" <> T.concat (nodeToHtml <$> children) <> "</div>"
   Span {} -> "<span " <> idAndClasses <> "></span>"
   where
     id' = " auto-id=\"" <> node.autoId <> "\""
@@ -469,11 +469,11 @@ genNode =
           pure $ nextClass : restClasses
 
     genDomClassCount :: Gen Int
-    genDomClassCount = frequency ((\(w, c) -> (w, pure c)) <$> domClassCountWeights)
+    genDomClassCount = frequency (Data.Bifunctor.second pure <$> domClassCountWeights)
 
     genDomClassFrom :: [DOMClass] -> Gen DOMClass
     genDomClassFrom availableClasses =
-      frequency $ ((\dc -> (1, pure dc)) <$> availableClasses)
+      frequency ((\dc -> (1, pure dc)) <$> availableClasses)
 
 genLocator :: AbsLoc -> Gen Locator
 genLocator = \case
@@ -552,7 +552,6 @@ genSelection = genSelectionAtDepth 1 maxSelectionBudget
       let perChild = max 1 (remaining `div` childCount)
       firstSelection <- genSelectionAtDepth (depth + 1) perChild
       restSelections <- replicateM (childCount - 1) (genSelectionAtDepth (depth + 1) perChild)
-      pure $ firstSelection :| restSelections
       pure $ firstSelection :| restSelections
 
 countNodes :: Node -> Int
@@ -643,7 +642,9 @@ evaluateCase run interp locCase =
                       <> "\nError: "
                       <> unpack (txt err)
               )
-              (\elms -> nub . catMaybes <$> traverse (\el -> getAttribute @elm el "auto-id") elms)
+              ( fmap (nub . catMaybes)
+                  . traverse (\el -> getAttribute @elm el "auto-id")
+              )
 
         let expected = nub expectedMatches
         if sort expected == sort actual

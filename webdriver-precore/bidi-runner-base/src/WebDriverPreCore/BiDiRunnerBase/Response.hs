@@ -147,6 +147,6 @@ decodeResponse bs =
 
 parseResponseObj :: Object -> Either JSONEncodeException ResponseObject
 parseResponseObj obj =
-  case parseEither (\o -> o .:? "id") obj of
+  case parseEither (.:? "id") obj of
     Left err -> Left $ MkJSONEncodeException "Failed to parse response id" (pack err)
-    Right mId -> Right $ maybe (NoID obj) (\i -> WithID i obj) mId
+    Right mId -> Right $ maybe (NoID obj) (`WithID` obj) mId

@@ -261,8 +261,7 @@ subscribe sa callSubscribe subscription = do
     dummySubId = MkSocketSubscriptionId "dummy"
 
     subscribeWithId :: SocketSubscriptionId -> STM ()
-    subscribeWithId subId =
-      (coerceSocketActions sa).registerSubscription (mkRegistration subscription) subId
+    subscribeWithId = (coerceSocketActions sa).registerSubscription (mkRegistration subscription)
 
     removeDummySub :: STM ()
     removeDummySub =
@@ -311,7 +310,7 @@ hoistBiDiRunner lift' unlift' MkBiDiRunner {run = mRun, socketActions = mSA, run
     hoistSA :: (forall a. n a -> m a) -> B.SocketActions m -> B.SocketActions n
     hoistSA unlift B.MkSocketActions {registerSubscription = mRegSub, ..} =
       B.MkSocketActions
-        { registerSubscription = \sub subId -> mRegSub (unliftSub unlift sub) subId,
+        { registerSubscription = mRegSub . unliftSub unlift,
           ..
         }
 

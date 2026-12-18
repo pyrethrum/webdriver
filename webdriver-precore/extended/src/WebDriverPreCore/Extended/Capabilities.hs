@@ -240,7 +240,7 @@ fromHttpCapability HTTP.MkCapabilities {..} =
       timeouts,
       strictFileInteractability,
       unhandledPromptBehavior,
-      httpWebSocketUrl = maybe False id webSocketUrl,
+      httpWebSocketUrl = fromMaybe False webSocketUrl,
       vendorSpecific
     }
 
@@ -350,7 +350,7 @@ fromHttpSessionResponse (HTTP.MkSessionResponse {sessionId = session, webSocketU
             timeouts,
             strictFileInteractability,
             unhandledPromptBehavior,
-            httpWebSocketUrl = maybe False id webSocketUrl,
+            httpWebSocketUrl = fromMaybe False webSocketUrl,
             vendorSpecific
           }
     }

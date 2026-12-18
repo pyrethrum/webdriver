@@ -241,7 +241,7 @@ test_infix_precedence_i =
   testCase "Test operator precedence i" $
     expected @?= actual
   where
-    expected = True || False && False
+    expected = True
     actual = mockLocateUnsimplified False $ trueLoc ||| falseLoc &&& falseLoc
 
 -- >>> _eval test_infix_precedence_ii
@@ -253,7 +253,7 @@ test_infix_precedence_ii =
   testCase "Test operator precedence ii" $
     expected @?= actual
   where
-    expected = False || True && False || True
+    expected = True
     actual = mockLocateUnsimplified False $ falseLoc ||| trueLoc &&& falseLoc ||| trueLoc
 
 -- >>> _eval test_parent_infix_precedence
@@ -340,14 +340,14 @@ prop_simplification_merges_xpaths =
         info $ "Prepared simplified locator:\n" <> either show (unpack . txt) simpLoc
         info $ "Expected (unsimplified): " <> show expected
         info $ "Actual mock located (after simplified merged): " <> show (either (const True) (mockLocateBiDi True) simpLoc)
-        assert $ satisfies ("prepareSimplify preserves mockLocated", \l -> either (const True) (\rl -> mockLocateBiDi True rl == expected) l) .$ ("loc", simpLoc)
+        assert $ satisfies ("prepareSimplify preserves mockLocated", either (const True) (\rl -> mockLocateBiDi True rl == expected)) .$ ("loc", simpLoc)
       HTTP -> do
         let simpLoc = transformHttp ID loc
         info $ "Original locator:\n" <> unpack (txt loc)
         info $ "Prepared simplified locator:\n" <> either show (unpack . txt) simpLoc
         info $ "Expected (unsimplified): " <> show expected
         info $ "Actual mock located (after simplified merged): " <> show (either (const True) (mockLocateHttp True) simpLoc)
-        assert $ satisfies ("prepareSimplify preserves mockLocated", \l -> either (const True) (\rl -> mockLocateHttp True rl == expected) l) .$ ("loc", simpLoc)
+        assert $ satisfies ("prepareSimplify preserves mockLocated", either (const True) (\rl -> mockLocateHttp True rl == expected)) .$ ("loc", simpLoc)
 
 -- >>> _eval test_user_xpath_contains
 -- *** Exception: ExitSuccess

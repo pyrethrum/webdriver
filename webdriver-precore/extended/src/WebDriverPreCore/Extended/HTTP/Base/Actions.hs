@@ -636,4 +636,4 @@ findElementsFromShadowRoot r sess shadowId = r . API.findElementsFromShadowRoot 
 -- the functionality you need. Use with caution as it bypasses the
 -- type-safe command builders.
 runCommand :: forall m a. Runner Command m a -> Command a -> m a
-runCommand r cmd = r cmd
+runCommand r = r

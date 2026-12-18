@@ -603,19 +603,17 @@ simplify srcLoc current = do
 unnestAnysAlls :: CompoundLocatorI a -> CompoundLocatorI a
 unnestAnysAlls = \case
   AllI elms ->
-    AllI $
-      unnestAnysAlls <$> elms
-        >>= ( \case
+    AllI
+      (elms >>= ( \case
                 AllI xs -> xs
                 x -> x :| []
-            )
+            ) . unnestAnysAlls)
   AnyI elms ->
-    AnyI $
-      unnestAnysAlls <$> elms
-        >>= ( \case
+    AnyI
+      (elms >>= ( \case
                 AnyI xs -> xs
                 x -> x :| []
-            )
+            ) . unnestAnysAlls)
   ContainsI c d -> ContainsI (unnestAnysAlls c) (unnestAnysAlls d)
   other -> other
 

@@ -1,6 +1,6 @@
 module Common.BaseLocateTest where
 
-import Common.Utils (beforeAll_)
+import Common.Utils (beforeAll_, locateChkAttr, locateChkAutoId)
 import Common.WebDriver.Effect
   ( WebDriver,
     locate,
@@ -11,7 +11,6 @@ import Common.WebDriver.Effect
     minimizeWindow,
     navigateTo,
   )
-import Common.Utils (locateChkAttr, locateChkAutoId)
 import Common.Utils qualified as TU
 import Data.Either (isRight)
 import Data.Text (Text, unpack)

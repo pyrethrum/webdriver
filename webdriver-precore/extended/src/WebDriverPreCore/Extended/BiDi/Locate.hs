@@ -12,7 +12,8 @@ where
 
 import Control.Exception (Exception)
 import Control.Monad (filterM, foldM, join)
-import Data.Bifunctor (bimap)
+import Data.Bifunctor (first)
+import Data.List (intersect)
 import Data.List qualified as LST
 import Data.List.NonEmpty (NonEmpty (..), nonEmpty, toList)
 import Data.Text
@@ -175,7 +176,7 @@ runBiDiAction actions@MkLocateActions {catch} opts context mRootId locateAction 
       trace (Prepared loc compoundLoc)
       catch
         ( catch
-            (bimap (addLocToException loc) id <$> locateAction p compoundLoc)
+            (first (addLocToException loc) <$> locateAction p compoundLoc)
             (pure . Left . addLocToException loc . DriverException)
         )
         (pure . Left . addLocToException loc . DriverException)
@@ -283,12 +284,12 @@ locateElmsBiDi prms baseOpts loc =
                       res <- locateElmsBiDi prms baseOpts loc'
                       case res of
                         Left e -> pure $ Left e
-                        Right res' -> pure $ Right (LST.intersect elms res')
+                        Right res' -> pure $ Right (elms `intersect` res')
         initial <- locateElmsBiDi prms baseOpts l
         foldM step initial ls
       LI.AnyC {elms = locs} -> do
         results <- traverse (locateElmsBiDi prms baseOpts) (toList locs)
-        pure $ fmap join $ sequenceA results
+        pure (join <$> sequenceA results)
   where
     locateContained :: [BiDiP.NodeRemoteValue] -> CompoundLocator BiDiLoc -> m (Either PartialLocateException [BiDiP.NodeRemoteValue])
     locateContained containerIds subLoc = do

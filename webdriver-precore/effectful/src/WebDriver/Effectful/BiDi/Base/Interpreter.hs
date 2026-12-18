@@ -203,7 +203,7 @@ runWebDriverBiDi ioRunner = interpret $ \localEnv ->
     run action = action run'
 
     run1 :: forall r p. (FromJSON r) => (Runner Command (Eff es) r -> p -> Eff es r) -> p -> Eff es r
-    run1 action p = action run' p
+    run1 action = action run'
 
     sendSubMany' :: BA.SendSubMany' (Eff es)
     sendSubMany' = mkSendSubMany' ioRunner

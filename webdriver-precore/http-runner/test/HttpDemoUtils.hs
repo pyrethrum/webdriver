@@ -15,7 +15,8 @@ import Data.Aeson (FromJSON, Value)
 import Data.Text (Text)
 import WebDriverPreCore.HTTP.Protocol (Command, FullCapabilities, SessionResponse (..))
 import WebDriverPreCore.Common.Protocol (Session)
-import WebDriverPreCore.HttpRunner (callWebDriver, callWebDriverBody)
+import WebDriverPreCore.HttpRunner
+  ( callWebDriver, callWebDriverBody, HttpEndpoint(..) )
 import WebDriverPreCore.Error (parseFailToWDException)
 import Actions (HttpActions (..), mkActions)
 import WebDriverPreCore.Test.Config (Config (..))
@@ -24,7 +25,6 @@ import WebDriverPreCore.Test.Const (milliseconds)
 import WebDriverPreCore.Test.IOUtils (DemoActions (..), mkDemoActions)
 import WebDriverPreCore.Test.Logger (withChannelFileLogger)
 import WebDriverPreCore.Test.CapabilitiesBuilder (httpFullCapabilities)
-import WebDriverPreCore.HttpRunner (HttpEndpoint(..))
 import WebDriverPreCore.Types.BaseTypes ( IOLogger, nullLogger )
 
 data HttpDemo
@@ -79,7 +79,7 @@ runDemo' cfg@MkConfig {httpUrl, httpPort, pauseMS} lgr demo' = do
 
     -- todo check why not an Either
     runBody :: forall r. Command r -> IO Value
-    runBody cmd = callWebDriverBody httpEndpoint logger cmd
+    runBody = callWebDriverBody httpEndpoint logger
 
     httpActions = mkActions run runBody
     
