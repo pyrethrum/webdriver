@@ -167,6 +167,7 @@ library utils-internal
       WebDriverPreCore.Utils.Utils
       WebDriverPreCore.HTTP.Command
       WebDriverPreCore.Utils.Timeout
+      WebDriverPreCore.Utils.Wait
   hs-source-dirs: utils
   build-depends:
     aeson         >=1.4   && <2.5,
@@ -396,7 +397,6 @@ library webdriver-precore-extended
       WebDriverPreCore.Extended.Common.Locatable
 
       WebDriverPreCore.Extended.Common.NoWait
-      WebDriverPreCore.Extended.Common.Wait
 
       -- Universal capabilities for both protocols
       WebDriverPreCore.Extended.Capabilities

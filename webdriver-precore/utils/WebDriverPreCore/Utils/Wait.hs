@@ -1,4 +1,4 @@
-module WebDriverPreCore.Extended.Common.Wait
+module WebDriverPreCore.Utils.Wait
   ( TimoutException (..),
     wait,
     WaitParams (..),
