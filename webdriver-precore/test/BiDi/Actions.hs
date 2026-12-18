@@ -368,7 +368,7 @@ mkActions socket =
       --
       -- ############## Subscriptions (Events) ##############
 
-      subscribeMany = \sts -> subscribeMany' [] [] sts,
+      subscribeMany = subscribeMany' [] [],
       subscribeMany',
       -- Log
       subscribeLogEntryAdded = sendSub API.subscribeLogEntryAdded,

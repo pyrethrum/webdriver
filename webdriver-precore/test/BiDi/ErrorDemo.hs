@@ -48,9 +48,9 @@ errorDemo =
 
       -- Try to click using an invalid SharedId and expect NoSuchNode error
       let invalidSharedId = MkSharedId "invalid-shared-id-that-does-not-exist"
-          
+
       exc <- expectProtocolException NoSuchNode $ do
-        r <- inputPerformActions $
+        inputPerformActions $
           MkPerformActions
             { context = ctx,
               actions =
@@ -102,8 +102,7 @@ errorDemo =
                       }
                 ]
             }
-        pure r
-      
+
       logShow "Caught expected exception" exc
       pause
 

@@ -55,7 +55,7 @@ mkRequest driverUrl port cmd =
     url = fullCommandPath driverUrl cmd.path.segments
 
 fullCommandPath :: Url 'Http -> [Text] -> Url 'Http
-fullCommandPath basePath = F.foldl' (/:) basePath
+fullCommandPath = F.foldl' (/:)
 
 -- call webdriver returning the body of the response as a JSON Value
 callWebDriver' :: DemoActions -> ReqRequestParams -> IO Value

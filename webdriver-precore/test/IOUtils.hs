@@ -44,7 +44,7 @@ findWebDriverRoot path =
   where
     rootDir = "webdriver"
     dirs = splitDirectories path
-    webDriverPath = (joinPath $ takeWhile (/= rootDir) dirs) </> rootDir
+    webDriverPath = joinPath (takeWhile (/= rootDir) dirs) </> rootDir
 
 newtype Logger = MkLogger
   { log :: Text -> IO ()
@@ -71,7 +71,7 @@ mkDemoActions qLog pause =
       pauseAtLeast = pauseAtLeast pause,
       timeLimitLog = timeLimitLog hasEventFired,
       timeLimitLogMany = timeLimitLogMany hasEventFired,
-      timeLimitLog' = \msg tmo -> timeLimitLog' msg hasEventFired tmo
+      timeLimitLog' = (`timeLimitLog'` hasEventFired)
     }
   where
     logTxt' :: Text -> IO ()
@@ -120,7 +120,7 @@ noOpUtils =
       pauseAtLeast = sleep,
       timeLimitLog = timeLimitLog hasEventFired,
       timeLimitLogMany = timeLimitLogMany hasEventFired,
-      timeLimitLog' = \msg tmo -> timeLimitLog' msg hasEventFired tmo
+      timeLimitLog' = (`timeLimitLog'` hasEventFired)
     }
   where
     noOp1 = const $ pure ()
@@ -140,14 +140,13 @@ timeLimit timeoutMsg (MkTimeout mu) eventDesc action = do
   triggered <- newEmptyTMVarIO
   let waitTriggered = atomically $ readTMVar triggered
       waitLimit = threadDelay mu >> (fail . unpack $ "Timeout - " <> timeoutMsg <> ": " <> txt eventDesc <> " after " <> txt (mu `div` 1000) <> " milliseconds")
-      interceptedAction = \a -> do
+      interceptedAction a = do
         result <- action a
         when result $
           void $
             atomically $
               tryPutTMVar triggered ()
-        pure ()
-  pure $ (interceptedAction, race_ waitLimit waitTriggered)
+  pure (interceptedAction, race_ waitLimit waitTriggered)
 
 timeLimitLog' :: forall a b. (Show b) => Text -> (b -> a -> IO Bool) -> Timeout -> b -> IO (a -> IO (), IO ())
 timeLimitLog' timeoutMsg prd timeout b =
@@ -179,7 +178,7 @@ catchLog name logAction action =
                   logAction $ name <> " thread cancelled"
                   throwIO e,
                 Handler $ \(e :: SomeException) -> do
-                  logAction $ "Exception thrown in " <> name <> " thread" <> ": " <> (pack $ displayException e)
+                  logAction $ "Exception thrown in " <> name <> " thread" <> ": " <> pack (displayException e)
                   throwIO e
               ]
 

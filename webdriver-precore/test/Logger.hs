@@ -26,8 +26,7 @@ import UnliftIO
   )
 import UnliftIO.Concurrent (threadDelay)
 import UnliftIO.Directory (getCurrentDirectory)
-import UnliftIO.IO (hSetBuffering)
-import UnliftIO.IO (BufferMode(..))
+import UnliftIO.IO ( hSetBuffering, BufferMode(..) )
 
 
 -- | Printer abstraction for logging output

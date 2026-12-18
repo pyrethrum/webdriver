@@ -139,7 +139,7 @@ mkSocketActions c =
     { nextId = mkAtomicCounter c.counterVar,
       send,
       getNext = readTChan c.receiveChan,
-      registerSubscription = \sub subid -> registerSubscription c.subscriptions sub subid,
+      registerSubscription = registerSubscription c.subscriptions,
       unregisterSubscription = unregisterSubscription c.subscriptions
     }
   where
@@ -151,7 +151,7 @@ mkSocketActions c =
 
 sendCommandNoWait' :: forall a r. (Show a, ToJSON a) => SocketActions -> SocketCommand a r -> JSUInt -> IO Request
 sendCommandNoWait' MkBiDiSocket {send} command id = do
-  (atomically $ send payload)
+  atomically (send payload)
     `catch` \(e :: SomeException) -> do
       fail $
         "Send command failed: \n"
@@ -201,9 +201,11 @@ unregisterSubscription :: TVar [RegisteredSubscription IO] -> SocketUnregister -
 unregisterSubscription allSubs unsub =
   case unsub of
     UnregisterById {subscriptionIds = subs} ->
-      modifyTVar' allSubs $ filter (\s -> not (s.subscriptionId `elem` subs))
+      modifyTVar' allSubs $ filter \s -> s.subscriptionId `notElem` subs
     UnregisterByAttributes {subscriptionTypes = unregTypes} ->
       modifyTVar' allSubs $
+        -- remove multi-subscriptions with empty types and single subscriptions matching unsubscribed events
+        -- remove multi-subscriptions with empty types and single subscriptions matching unsubscribed events
         -- remove multi-subscriptions with empty types and single subscriptions matching unsubscribed events
         filter (not . subscriptionIsEmpty . (.subscription))
           -- remove subscriptions matching any of the unsubscribed events in multi subscriptions

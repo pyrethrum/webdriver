@@ -233,7 +233,7 @@ instance Exception WebDriverException where
           <> description
           <> "\nMessage: "
           <> message
-          <> maybe "" (\st -> "\nStacktrace: \n" <> st) stacktrace
+          <> maybe "" ("\nStacktrace: \n" <>) stacktrace
 
 
 parseWebDriverException :: Text -> Value -> WebDriverException
@@ -242,7 +242,7 @@ parseWebDriverException errInfo response =
     & maybe
       (parserErr (errInfo <> "\n" <> "Could not find 'error' property in response\n" <> jsonToText response))
       ( either
-          (flip UnrecognisedErrorTypeException response)
+          (`UnrecognisedErrorTypeException` response)
           mkWebDriverException
           . toErrorType
       )

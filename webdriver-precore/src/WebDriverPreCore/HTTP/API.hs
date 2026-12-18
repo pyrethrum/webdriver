@@ -108,7 +108,7 @@ import WebDriverPreCore.HTTP.Protocol
     URL,
     Handle (..),
     WindowHandleSpec (..),
-    WindowRect (..), 
+    WindowRect (..),
     ShadowRootElementId(..),
     Command(..),
     mkPost,
@@ -574,7 +574,7 @@ getElementShadowRoot sessionId elementId = Get "Get Element Shadow Root" (elemen
 --
 -- @POST 	\/session\/{session id}\/element\/{element id}\/element 	Find Element From Element@
 findElementFromElement :: Session -> ElementId -> Selector -> Command ElementId
-findElementFromElement sessionId elementId = mkPost "Find Element From Element" (elementUri1 sessionId elementId "element") 
+findElementFromElement sessionId elementId = mkPost "Find Element From Element" (elementUri1 sessionId elementId "element")
 
 -- |
 --
@@ -736,7 +736,7 @@ takeElementScreenshot sessionId elementId = Get "Take Element Screenshot" (eleme
 --
 -- @POST 	\/session\/{session id}\/shadow\/{shadow id}\/element 	Find Element From Shadow Root@
 findElementFromShadowRoot :: Session -> ShadowRootElementId -> Selector -> Command ElementId
-findElementFromShadowRoot sessionId shadowId  = mkPost "Find Element From Shadow Root" (sessionUri3 sessionId "shadow" shadowId.id "element") 
+findElementFromShadowRoot sessionId shadowId  = mkPost "Find Element From Shadow Root" (sessionUri3 sessionId "shadow" shadowId.id "element")
 
 -- |
 --
@@ -746,7 +746,7 @@ findElementFromShadowRoot sessionId shadowId  = mkPost "Find Element From Shadow
 --
 -- @POST 	\/session\/{session id}\/shadow\/{shadow id}\/elements 	Find Elements From Shadow Root@
 findElementsFromShadowRoot :: Session -> ShadowRootElementId -> Selector -> Command [ElementId]
-findElementsFromShadowRoot sessionId shadowId = mkPost "Find Elements From Shadow Root" (sessionUri3 sessionId "shadow" shadowId.id "elements") 
+findElementsFromShadowRoot sessionId shadowId = mkPost "Find Elements From Shadow Root" (sessionUri3 sessionId "shadow" shadowId.id "elements")
 
 -- ############################ Helper Functions ##########################################
 
@@ -772,13 +772,13 @@ sessionUri4 :: Session -> Text -> Text -> Text -> Text -> UrlPath
 sessionUri4 s sp sp2 sp3 sp4 = MkUrlPath [session, s.id, sp, sp2, sp3, sp4]
 
 elementUri1 :: Session -> ElementId -> Text -> UrlPath
-elementUri1 s er ep = sessionUri3 s "element" er.id ep
+elementUri1 s er = sessionUri3 s "element" er.id 
 
 elementUri2 :: Session -> ElementId -> Text -> Text -> UrlPath
-elementUri2 s er ep ep2 = sessionUri4 s "element" er.id ep ep2
+elementUri2 s er = sessionUri4 s "element" er.id 
 
 window :: Text
 window = "window"
 
 windowUri1 :: Session -> Text -> UrlPath
-windowUri1 sr sp = sessionUri2 sr window sp
+windowUri1 sr = sessionUri2 sr window

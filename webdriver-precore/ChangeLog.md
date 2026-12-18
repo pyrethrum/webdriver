@@ -1,3 +1,7 @@
+# [webdriver-precore-0.4.0.0 (2026-12-18)](https://hackage.haskell.org/package/webdriver-precore-0.4.0.0)
+
+- **Hlint clean up** — Some `data` types chenged to `newtype`
+
 # [webdriver-precore-0.3.0.7 (2026-12-18)](https://hackage.haskell.org/package/webdriver-precore-0.3.0.7)
 
 - **`fix bump version bounds missed in 0.3.0.5`** — Aeson

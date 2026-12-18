@@ -237,7 +237,7 @@ parseOpt o k = do
     Just v -> Just <$> A.parseJSON v
 
 subtractProps :: [Text] -> Object -> Object
-subtractProps keys obj = AKM.filterWithKey (\k _ -> k `S.notMember` excludeSet) obj
+subtractProps keys = AKM.filterWithKey (\k _ -> k `S.notMember` excludeSet)
   where
     excludeSet = S.fromList $ fromString . unpack <$> keys
 

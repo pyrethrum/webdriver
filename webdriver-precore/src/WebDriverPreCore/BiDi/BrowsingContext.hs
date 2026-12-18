@@ -400,15 +400,13 @@ instance ToJSON Locator where
   toJSON :: Locator -> Value
   toJSON = \case
     Accessibility {name, role} ->
-      object $
+      object
         [ "type" .= "accessibility",
           "value"
-            .= ( object $
-                   catMaybes
+            .= object (catMaybes
                      [ opt "name" name,
                        opt "role" role
-                     ]
-               )
+                     ])
         ]
     CSS {value} ->
       object
@@ -549,11 +547,11 @@ instance FromJSON StopScreencastResult where
 
 data Info = MkInfo
   { children :: Maybe [Info],
-    clientWindow :: ClientWindow, 
+    clientWindow :: ClientWindow,
     context :: BrowsingContext,
     originalOpener :: Maybe BrowsingContext,
     url :: URL,
-    userContext :: UserContext, 
+    userContext :: UserContext,
     parent :: Maybe BrowsingContext
   }
   deriving (Show, Eq, Generic)

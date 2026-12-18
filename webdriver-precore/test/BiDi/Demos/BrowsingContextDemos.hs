@@ -148,7 +148,7 @@ browsingContextCaptureScreenshotCloseDemo =
         browsingContextCaptureScreenshot $
           MkCaptureScreenshot
             { context = bc,
-              origin = (Just Document),
+              origin = Just Document,
               format =
                 Just $
                   MkImageFormat
@@ -165,7 +165,7 @@ browsingContextCaptureScreenshotCloseDemo =
         browsingContextCaptureScreenshot $
           MkCaptureScreenshot
             { context = bc,
-              origin = (Just Viewport),
+              origin = Just Viewport,
               format = Nothing,
               clip = Just $ BoxClipRectangle {x = 0, y = 0, width = 300, height = 300}
             }
@@ -872,7 +872,7 @@ browsingContextPrintDemo =
               margin = Nothing,
               orientation = Nothing,
               page = Nothing,
-              pageRanges = Just $ [Range {fromPage = 1, toPage = 2}],
+              pageRanges = Just [Range {fromPage = 1, toPage = 2}],
               scale = Nothing,
               shrinkToFit = Nothing
             }

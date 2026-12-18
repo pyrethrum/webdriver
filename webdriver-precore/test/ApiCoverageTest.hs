@@ -157,7 +157,7 @@ toSpecLine w3 = case w3 of
 
 allSpecsSample :: Set SpecLine
 allSpecsSample =
-  fromList $
+  fromList
     [ toSpecLine $ newSession minFirefoxCapabilities,
       toSpecLine status,
       toSpecLine $ maximizeWindow session,
