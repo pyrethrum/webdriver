@@ -128,7 +128,7 @@ waitJustOpt = hushM . waitJust
 
 -- retry
 data RetryParams m a = MkRetryParams
-  { catch :: forall a e. (HasCallStack, Exception e) => m a -> (e -> m a) -> m a,
+  { catch :: forall b e. (HasCallStack, Exception e) => m b -> (e -> m b) -> m b,
     retryable :: SomeException -> Bool,
     getMonotonicTime :: m Double,
     delay :: Timeout -> m (),

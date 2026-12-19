@@ -17,7 +17,6 @@ import Data.Text.Encoding qualified as TE
 import Effectful (Eff, IOE, (:>))
 import Effectful.Dispatch.Dynamic (interpret)
 import Effectful.Exception (catch)
-import UnliftIO (throwIO)
 import WebDriver.Effectful.BiDi.Base.Actions qualified as B
 import WebDriver.Effectful.BiDi.Base.Effect (WebDriverBiDi)
 import WebDriverPreCore.BiDi.Protocol hiding (Locator)
@@ -33,7 +32,7 @@ runWebDriverWithRootContext opts act = do
 -- | Interpret 'WebDriver' in terms of the 'WebDriverBiDi' effect.
 runWebDriverBiDi ::
   forall es a.
-  (IOE :> es, WebDriverBiDi :> es) =>
+  (WebDriverBiDi :> es) =>
   BL.BiDiLocateOpts ->
   BrowsingContext ->
   Eff (WebDriver NodeRemoteValue : es) a ->
@@ -62,7 +61,7 @@ runWebDriverBiDi opts context = interpret $ \_ -> \case
     actions = mkBiDiLocateActions context
 
 -- | Build BiDi 'BL.LocateActions' from the 'WebDriverBiDi' effect.
-mkBiDiLocateActions :: forall es. (IOE :> es, WebDriverBiDi :> es) => BrowsingContext -> BL.LocateActions (Eff es)
+mkBiDiLocateActions :: forall es. (WebDriverBiDi :> es) => BrowsingContext -> BL.LocateActions (Eff es)
 mkBiDiLocateActions bc =
   BL.MkLocateActions
     { catch,

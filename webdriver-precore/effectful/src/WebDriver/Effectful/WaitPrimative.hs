@@ -18,10 +18,10 @@ module WebDriver.Effectful.WaitPrimative
 
     -- * Pause runners
     runWaitPrimative,
-    runWaitPrimativeNoOp,
 
-    -- * Pause operations
+    -- * Pause wait operations operations
     sleep,
+    getMonotonicTime
   )
 where
 
@@ -29,6 +29,7 @@ import Control.Concurrent (threadDelay)
 import Effectful (Dispatch (..), DispatchOf, Eff, Effect, IOE, liftIO, (:>))
 import Effectful.Dispatch.Dynamic (interpret, send)
 import WebDriverPreCore.Utils.Timeout (Timeout (..))
+import UnliftIO qualified as IO
 
 -- ---------------------------------------------------------------------------
 -- Pause effect
@@ -37,6 +38,7 @@ import WebDriverPreCore.Utils.Timeout (Timeout (..))
 -- | Dynamic effect for configurable pausing between driver actions.
 data WaitPrimative :: Effect where
   Sleep :: Timeout -> WaitPrimative m ()
+  GetMonotonicTime :: WaitPrimative m Double
 
 type instance DispatchOf WaitPrimative = Dynamic
 
@@ -52,13 +54,7 @@ runWaitPrimative = interpret $ \_ op ->
   liftIO $
     case op of
       Sleep t -> threadDelay t.microseconds
-
--- | Run with the 'Pause' effect where pauses are no-ops; 'sleep' still waits.
---
---   * 'sleep'        — sleeps for exactly @t@
-runWaitPrimativeNoOp :: Eff (WaitPrimative : es) a -> Eff es a
-runWaitPrimativeNoOp = interpret $ \_ op -> case op of
-  Sleep _t -> pure ()
+      GetMonotonicTime -> IO.getMonotonicTime
 
 -- ---------------------------------------------------------------------------
 -- Pause operations
@@ -67,3 +63,6 @@ runWaitPrimativeNoOp = interpret $ \_ op -> case op of
 -- | Sleep for exactly the given duration in both runners.
 sleep :: (WaitPrimative :> es) => Timeout -> Eff es ()
 sleep = send . Sleep
+
+getMonotonicTime :: (WaitPrimative :> es) => Eff es Double
+getMonotonicTime = send GetMonotonicTime
