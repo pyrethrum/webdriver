@@ -464,6 +464,7 @@ library webdriver-effectful
       WebDriver.Effectful.HTTP.Base.Interpreter
       WebDriver.Effectful.HTTP.Base.Actions
       WebDriver.Effectful.HTTP.ActionsNoWait
+      WebDriver.Effectful.HTTP.Actions
       WebDriver.Effectful.BiDi.Base.Effect
       WebDriver.Effectful.BiDi.Base.Interpreter
       WebDriver.Effectful.BiDi.Base.Actions
