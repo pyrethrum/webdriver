@@ -9,6 +9,7 @@ module WebDriverPreCore.Extended.Common.NoWait
     runLocElmAction',
     runLocElmAction,
     retryable,
+    retryableActionException,
   )
 where
 
@@ -23,6 +24,7 @@ import WebDriverPreCore.Extended.Common.Locate (LocateException, Locator)
 import WebDriverPreCore.Extended.Common.Locate qualified as L
 import WebDriverPreCore.Extended.HTTP.Base.Protocol (ElementId)
 import WebDriverPreCore.Utils.Utils (bindRight')
+import UnliftIO (Exception(..))
 
 -- ActionException extends LocateException
 fromLocateException :: LocateException -> ActionException
@@ -59,8 +61,11 @@ data ActionException
 
 instance Exception ActionException
 
-retryable :: ActionException -> Bool
-retryable = \case
+retryable :: SomeException -> Bool
+retryable = maybe False retryableActionException . fromException
+
+retryableActionException :: ActionException -> Bool
+retryableActionException = \case
   AmbiguousLocator {} -> True
   ElementNotFound {} -> True
   InvalidLocator {} -> False
