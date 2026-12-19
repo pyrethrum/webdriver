@@ -1,7 +1,6 @@
 -- |
 -- Module: WebDriverPreCore.Extended.Common.NoWait
 -- Description: Common compound actions composed from the Base action functions
---
 module WebDriverPreCore.Extended.Common.NoWait
   ( ElmActionHandles (..),
     ActionException (..),
@@ -9,19 +8,21 @@ module WebDriverPreCore.Extended.Common.NoWait
     fromLocateException,
     runLocElmAction',
     runLocElmAction,
+    retryable,
   )
 where
 
 import Control.Exception (Exception, SomeException)
 import Data.Text (Text)
+import GHC.Generics (Generic)
+import GHC.Records
 import GHC.Stack (HasCallStack)
-import WebDriverPreCore.Error (WebDriverException)
+import WebDriverPreCore.Error (ErrorType (..), WebDriverException (..))
 import WebDriverPreCore.Extended.Common.Locatable (Locatable (..))
 import WebDriverPreCore.Extended.Common.Locate (LocateException, Locator)
 import WebDriverPreCore.Extended.Common.Locate qualified as L
 import WebDriverPreCore.Extended.HTTP.Base.Protocol (ElementId)
 import WebDriverPreCore.Utils.Utils (bindRight')
-import GHC.Records
 
 -- ActionException extends LocateException
 fromLocateException :: LocateException -> ActionException
@@ -31,7 +32,6 @@ fromLocateException = \case
   L.InvalidLocator d l -> InvalidLocator d l
   L.DriverException e l -> DriverException e $ Locator l
 
--- TODO MOVE THESE TO PROTOCOL SPECIFIC MODULES
 data DriverTarget
   = Locator Locator
   | ElementId ElementId
@@ -55,7 +55,73 @@ data ActionException
         driverTarget :: DriverTarget
       }
   | UnknownException SomeException
-  deriving (Show)
+  deriving (Show, Generic)
+
+instance Exception ActionException
+
+retryable :: ActionException -> Bool
+retryable = \case
+  AmbiguousLocator {} -> True
+  ElementNotFound {} -> True
+  InvalidLocator {} -> False
+  UnknownException {} -> False
+  DriverException {driverException} -> retryableDriverException driverException
+
+retryableDriverException :: WebDriverException -> Bool
+retryableDriverException = \case
+  ResponseParseException {} -> False
+  UnrecognisedErrorTypeException {} -> False
+  JSONEncodeException {} -> False
+  ProtocolException {error = e} -> retryableError e
+
+retryableError :: ErrorType -> Bool
+retryableError = \case
+  ElementClickIntercepted -> True
+  ElementNotInteractable -> True
+  InsecureCertificate -> False
+  InvalidArgument -> False
+  InvalidCookieDomain -> False
+  InvalidElementState -> True
+  InvalidSelector -> False
+  InvalidSessionId -> False
+  JavascriptError -> False
+  MoveTargetOutOfBounds -> True
+  NoSuchAlert -> True
+  NoSuchCookie -> True
+  NoSuchElement -> True
+  NoSuchFrame -> True
+  NoSuchWindow -> True
+  NoSuchShadowRoot -> True
+  ScriptTimeout -> True
+  SessionNotCreated -> False
+  StaleElementReference -> True
+  DetachedShadowRoot -> True
+  Timeout -> True
+  UnableToSetCookie -> False
+  UnableToCaptureScreen -> False
+  UnexpectedAlertOpen -> True
+  UnknownCommand -> False
+  UnknownError -> False
+  UnknownMethod -> False
+  UnsupportedOperation -> False
+  -- Bidi
+  InvalidWebExtension -> False
+  NoSuchClientWindow -> True
+  NoSuchHandle -> False
+  NoSuchHistoryEntry -> True
+  NoSuchNetworkCollector -> False
+  NoSuchIntercept -> False
+  NoSuchNetworkData -> True
+  NoSuchNode -> False
+  NoSuchRequest -> False
+  NoSuchScript -> False
+  NoSuchStoragePartition -> True
+  NoSuchUserContext -> True
+  NoSuchWebExtension -> True
+  UnableToCloseBrowser -> False
+  UnableToSetFileInput -> False
+  UnavailableNetworkData -> False
+  UnderspecifiedStoragePartition -> False
 
 data ElmActionHandles m elm opts t = MKElmActionHandles
   { locate :: opts -> Locator -> m (Either LocateException elm),

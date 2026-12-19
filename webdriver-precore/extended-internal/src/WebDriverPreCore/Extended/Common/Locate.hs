@@ -90,12 +90,13 @@ instance ToJSON LocateException
 
 instance FromJSON LocateException
 
+instance Exception LocateException
+
 type PartialLocateException = Locator -> LocateException
 
 addLocToException :: Locator -> PartialLocateException -> LocateException
 addLocToException loc partial = partial loc
 
-instance Exception LocateException
 
 -- | Run a locator action, catching the driver exception (e.g. 'WebDriverException'
 --   from the underlying HTTP or BiDi call) — wrapped as 'DriverException'.
