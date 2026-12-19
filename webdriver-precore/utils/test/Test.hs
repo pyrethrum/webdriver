@@ -73,10 +73,17 @@ runWait m =
 delayOneSecond :: Timeout -> WaitM ()
 delayOneSecond _ = modify' (+ second)
 
+-- | The test clock's state is in microseconds, but the 'getMonotonicTime'
+-- handle reports seconds as a 'Double' to match the real monotonic clock.
+getMonotonicTimeSeconds :: WaitM Double
+getMonotonicTimeSeconds = do
+  MkTimeout us <- get
+  pure (fromIntegral us / 1_000_000)
+
 mkParams :: Text -> Timeout -> WaitM a -> (a -> WaitM Bool) -> WaitParams WaitM a
 mkParams description timeout action complete =
   MkWaitParams
-    { getMonotonicTime = get,
+    { getMonotonicTime = getMonotonicTimeSeconds,
       delay = delayOneSecond,
       trace = tell . (: []),
       pauseDuration = second,
@@ -89,7 +96,7 @@ mkParams description timeout action complete =
 mkJustParams :: Text -> Timeout -> WaitM (Maybe a) -> WaitJustParams WaitM a
 mkJustParams description timeout action =
   MkWaitJustParams
-    { getMonotonicTime = get,
+    { getMonotonicTime = getMonotonicTimeSeconds,
       delay = delayOneSecond,
       trace = tell . (: []),
       pauseDuration = second,
@@ -201,3 +208,4 @@ test_waitJustOptFails =
   let params = mkJustParams "nothing action" (MkTimeout 1_000_000) (pure Nothing)
       MkWaitResult {result} = runWait (waitJustOpt params)
    in result @?= Nothing
+
