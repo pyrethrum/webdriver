@@ -12,9 +12,8 @@
 -- * @f'@   — takes a leading 'Timeout' that overrides 'defaultTimeout'.
 -- * @f''@  — takes a leading 'Opts', so any option may be overridden.
 --
--- The locate functions report the final failure as an 'ActionException' (via
--- 'WebDriverPreCore.Extended.Common.NoWait.fromLocateException'), whereas the
--- element actions signal failure through the 'Error' effect, as in
+-- All actions, including the locate functions, signal the final failure as an
+-- 'ActionException' through the 'Error' effect, as in
 -- "WebDriver.Effectful.HTTP.ActionsNoWait".
 module WebDriver.Effectful.HTTP.Actions
   ( -- * Options
@@ -255,23 +254,26 @@ retryThrow desc opts act loc =
     >>= either (throwError . actionExceptionFromTimeout) pure
 
 -- | Run an ActionsNoWait action that returns 'Either' 'ActionException' @r@,
--- retrying until timeout.
-retryEither ::
+-- retrying until timeout and signalling the final failure through the 'Error'
+-- effect.
+retryEitherThrow ::
   forall loc es r.
-  (Logger :> es, WP.WaitPrimative :> es) =>
+  (Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
   Text ->
   Opts ->
   (LocateOpts -> loc -> Eff es (Either CNW.ActionException r)) ->
   loc ->
-  Eff es (Either CNW.ActionException r)
-retryEither desc opts act loc =
+  Eff es r
+retryEitherThrow desc opts act loc =
   runRetry
     CNW.retryable
     desc
     opts.defaultTimeout
     opts.defaultPauseDuration
-    (act (toLocateOpts opts) loc >>= either (\ex -> throwIO (toException ex)) pure)
-    >>= either (pure . Left . actionExceptionFromTimeout) (pure . Right)
+    ( act (toLocateOpts opts) loc
+        >>= either (\ex -> throwIO (toException ex)) pure
+    )
+    >>= either (throwError . actionExceptionFromTimeout) pure
 
 -- ---------------------------------------------------------------------------
 -- Option plumbing (the three helpers, implemented in terms of each other)
@@ -313,105 +315,105 @@ runWithDefaults k loc =
 -- | Locate an element, retrying until it exists or the timeout elapses.
 locate'' ::
   forall loc es.
-  (Locatable loc ElementId, WebDriver :> es, Logger :> es, WP.WaitPrimative :> es) =>
+  (Locatable loc ElementId, WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
   Opts ->
   loc ->
-  Eff es (Either CNW.ActionException ElementId)
-locate'' opts = retryEither "locate" opts (\lo l -> first CNW.fromLocateException <$> ANW.locate' lo l)
+  Eff es ElementId
+locate'' opts = retryEitherThrow "locate" opts (\lo l -> first CNW.fromLocateException <$> ANW.locate' lo l)
 
 locate' ::
   forall loc es.
-  (Locatable loc ElementId, WebDriver :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  (Locatable loc ElementId, WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   Timeout ->
   loc ->
-  Eff es (Either CNW.ActionException ElementId)
-locate' t = runWithTimeout t $ \opts -> retryEither "locate" opts (\lo l -> first CNW.fromLocateException <$> ANW.locate' lo l)
+  Eff es ElementId
+locate' t = runWithTimeout t $ \opts -> retryEitherThrow "locate" opts (\lo l -> first CNW.fromLocateException <$> ANW.locate' lo l)
 
 locate ::
   forall loc es.
-  (Locatable loc ElementId, WebDriver :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  (Locatable loc ElementId, WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   loc ->
-  Eff es (Either CNW.ActionException ElementId)
-locate = runWithDefaults $ \opts -> retryEither "locate" opts (\lo l -> first CNW.fromLocateException <$> ANW.locate' lo l)
+  Eff es ElementId
+locate = runWithDefaults $ \opts -> retryEitherThrow "locate" opts (\lo l -> first CNW.fromLocateException <$> ANW.locate' lo l)
 
 -- | Locate an element from another element, retrying until it exists.
 locateFromElm'' ::
   forall loc es.
-  (Locatable loc ElementId, WebDriver :> es, Logger :> es, WP.WaitPrimative :> es) =>
+  (Locatable loc ElementId, WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
   Opts ->
   ElementId ->
   loc ->
-  Eff es (Either CNW.ActionException ElementId)
-locateFromElm'' opts el = retryEither "locateFromElm" opts (\lo l -> first CNW.fromLocateException <$> ANW.locateFromElm' lo el l)
+  Eff es ElementId
+locateFromElm'' opts el = retryEitherThrow "locateFromElm" opts (\lo l -> first CNW.fromLocateException <$> ANW.locateFromElm' lo el l)
 
 locateFromElm' ::
   forall loc es.
-  (Locatable loc ElementId, WebDriver :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  (Locatable loc ElementId, WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   Timeout ->
   ElementId ->
   loc ->
-  Eff es (Either CNW.ActionException ElementId)
-locateFromElm' t el = runWithTimeout t $ \opts -> retryEither "locateFromElm" opts (\lo l -> first CNW.fromLocateException <$> ANW.locateFromElm' lo el l)
+  Eff es ElementId
+locateFromElm' t el = runWithTimeout t $ \opts -> retryEitherThrow "locateFromElm" opts (\lo l -> first CNW.fromLocateException <$> ANW.locateFromElm' lo el l)
 
 locateFromElm ::
   forall loc es.
-  (Locatable loc ElementId, WebDriver :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  (Locatable loc ElementId, WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   ElementId ->
   loc ->
-  Eff es (Either CNW.ActionException ElementId)
-locateFromElm el = runWithDefaults $ \opts -> retryEither "locateFromElm" opts (\lo l -> first CNW.fromLocateException <$> ANW.locateFromElm' lo el l)
+  Eff es ElementId
+locateFromElm el = runWithDefaults $ \opts -> retryEitherThrow "locateFromElm" opts (\lo l -> first CNW.fromLocateException <$> ANW.locateFromElm' lo el l)
 
 -- | Locate all matching elements, retrying until at least one exists.
 locateAll'' ::
   forall loc es.
-  (Locatable loc [ElementId], WebDriver :> es, Logger :> es, WP.WaitPrimative :> es) =>
+  (Locatable loc [ElementId], WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
   Opts ->
   loc ->
-  Eff es (Either CNW.ActionException [ElementId])
-locateAll'' opts = retryEither "locateAll" opts (\lo l -> first CNW.fromLocateException <$> ANW.locateAll' lo l)
+  Eff es [ElementId]
+locateAll'' opts = retryEitherThrow "locateAll" opts (\lo l -> first CNW.fromLocateException <$> ANW.locateAll' lo l)
 
 locateAll' ::
   forall loc es.
-  (Locatable loc [ElementId], WebDriver :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  (Locatable loc [ElementId], WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   Timeout ->
   loc ->
-  Eff es (Either CNW.ActionException [ElementId])
-locateAll' t = runWithTimeout t $ \opts -> retryEither "locateAll" opts (\lo l -> first CNW.fromLocateException <$> ANW.locateAll' lo l)
+  Eff es [ElementId]
+locateAll' t = runWithTimeout t $ \opts -> retryEitherThrow "locateAll" opts (\lo l -> first CNW.fromLocateException <$> ANW.locateAll' lo l)
 
 locateAll ::
   forall loc es.
-  (Locatable loc [ElementId], WebDriver :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  (Locatable loc [ElementId], WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   loc ->
-  Eff es (Either CNW.ActionException [ElementId])
-locateAll = runWithDefaults $ \opts -> retryEither "locateAll" opts (\lo l -> first CNW.fromLocateException <$> ANW.locateAll' lo l)
+  Eff es [ElementId]
+locateAll = runWithDefaults $ \opts -> retryEitherThrow "locateAll" opts (\lo l -> first CNW.fromLocateException <$> ANW.locateAll' lo l)
 
 -- | Locate all matching elements from another element, retrying until at
 -- least one exists.
 locateAllFromElm'' ::
   forall loc es.
-  (Locatable loc [ElementId], WebDriver :> es, Logger :> es, WP.WaitPrimative :> es) =>
+  (Locatable loc [ElementId], WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
   Opts ->
   ElementId ->
   loc ->
-  Eff es (Either CNW.ActionException [ElementId])
-locateAllFromElm'' opts el = retryEither "locateAllFromElm" opts (\lo l -> first CNW.fromLocateException <$> ANW.locateAllFromElm' lo el l)
+  Eff es [ElementId]
+locateAllFromElm'' opts el = retryEitherThrow "locateAllFromElm" opts (\lo l -> first CNW.fromLocateException <$> ANW.locateAllFromElm' lo el l)
 
 locateAllFromElm' ::
   forall loc es.
-  (Locatable loc [ElementId], WebDriver :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  (Locatable loc [ElementId], WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   Timeout ->
   ElementId ->
   loc ->
-  Eff es (Either CNW.ActionException [ElementId])
-locateAllFromElm' t el = runWithTimeout t $ \opts -> retryEither "locateAllFromElm" opts (\lo l -> first CNW.fromLocateException <$> ANW.locateAllFromElm' lo el l)
+  Eff es [ElementId]
+locateAllFromElm' t el = runWithTimeout t $ \opts -> retryEitherThrow "locateAllFromElm" opts (\lo l -> first CNW.fromLocateException <$> ANW.locateAllFromElm' lo el l)
 
 locateAllFromElm ::
   forall loc es.
-  (Locatable loc [ElementId], WebDriver :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  (Locatable loc [ElementId], WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   ElementId ->
   loc ->
-  Eff es (Either CNW.ActionException [ElementId])
-locateAllFromElm el = runWithDefaults $ \opts -> retryEither "locateAllFromElm" opts (\lo l -> first CNW.fromLocateException <$> ANW.locateAllFromElm' lo el l)
+  Eff es [ElementId]
+locateAllFromElm el = runWithDefaults $ \opts -> retryEitherThrow "locateAllFromElm" opts (\lo l -> first CNW.fromLocateException <$> ANW.locateAllFromElm' lo el l)
 
 -- ---------------------------------------------------------------------------
 -- Shadow Root
@@ -419,78 +421,78 @@ locateAllFromElm el = runWithDefaults $ \opts -> retryEither "locateAllFromElm" 
 
 shadowRoot'' ::
   forall loc es.
-  (Locatable loc ElementId, WebDriver :> es, Logger :> es, WP.WaitPrimative :> es) =>
+  (Locatable loc ElementId, WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
   Opts ->
   loc ->
-  Eff es (Either CNW.ActionException ShadowRootElementId)
-shadowRoot'' opts = retryEither "shadowRoot" opts ANW.shadowRoot'
+  Eff es ShadowRootElementId
+shadowRoot'' opts = retryEitherThrow "shadowRoot" opts ANW.shadowRoot'
 
 shadowRoot' ::
   forall loc es.
-  (Locatable loc ElementId, WebDriver :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  (Locatable loc ElementId, WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   Timeout ->
   loc ->
-  Eff es (Either CNW.ActionException ShadowRootElementId)
-shadowRoot' t = runWithTimeout t $ \opts -> retryEither "shadowRoot" opts ANW.shadowRoot'
+  Eff es ShadowRootElementId
+shadowRoot' t = runWithTimeout t $ \opts -> retryEitherThrow "shadowRoot" opts ANW.shadowRoot'
 
 shadowRoot ::
   forall loc es.
-  (Locatable loc ElementId, WebDriver :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  (Locatable loc ElementId, WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   loc ->
-  Eff es (Either CNW.ActionException ShadowRootElementId)
-shadowRoot = runWithDefaults $ \opts -> retryEither "shadowRoot" opts ANW.shadowRoot'
+  Eff es ShadowRootElementId
+shadowRoot = runWithDefaults $ \opts -> retryEitherThrow "shadowRoot" opts ANW.shadowRoot'
 
 locateFromShadowElement'' ::
   forall es.
-  (WebDriver :> es, Logger :> es, WP.WaitPrimative :> es) =>
+  (WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
   Opts ->
   Locator ->
   Locator ->
-  Eff es (Either CNW.ActionException ElementId)
-locateFromShadowElement'' opts shadowLoc = retryEither "locateFromShadowElement" opts (\lo l -> ANW.locateFromShadowElement' lo shadowLoc l)
+  Eff es ElementId
+locateFromShadowElement'' opts shadowLoc = retryEitherThrow "locateFromShadowElement" opts (\lo l -> ANW.locateFromShadowElement' lo shadowLoc l)
 
 locateFromShadowElement' ::
   forall es.
-  (WebDriver :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  (WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   Timeout ->
   Locator ->
   Locator ->
-  Eff es (Either CNW.ActionException ElementId)
-locateFromShadowElement' t shadowLoc = runWithTimeout t $ \opts -> retryEither "locateFromShadowElement" opts (\lo l -> ANW.locateFromShadowElement' lo shadowLoc l)
+  Eff es ElementId
+locateFromShadowElement' t shadowLoc = runWithTimeout t $ \opts -> retryEitherThrow "locateFromShadowElement" opts (\lo l -> ANW.locateFromShadowElement' lo shadowLoc l)
 
 locateFromShadowElement ::
   forall es.
-  (WebDriver :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  (WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   Locator ->
   Locator ->
-  Eff es (Either CNW.ActionException ElementId)
-locateFromShadowElement shadowLoc = runWithDefaults $ \opts -> retryEither "locateFromShadowElement" opts (\lo l -> ANW.locateFromShadowElement' lo shadowLoc l)
+  Eff es ElementId
+locateFromShadowElement shadowLoc = runWithDefaults $ \opts -> retryEitherThrow "locateFromShadowElement" opts (\lo l -> ANW.locateFromShadowElement' lo shadowLoc l)
 
 locateAllFromShadowElement'' ::
   forall es.
-  (WebDriver :> es, Logger :> es, WP.WaitPrimative :> es) =>
+  (WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
   Opts ->
   Locator ->
   Locator ->
-  Eff es (Either CNW.ActionException [ElementId])
-locateAllFromShadowElement'' opts shadowLoc = retryEither "locateAllFromShadowElement" opts (\lo l -> ANW.locateAllFromShadowElement' lo shadowLoc l)
+  Eff es [ElementId]
+locateAllFromShadowElement'' opts shadowLoc = retryEitherThrow "locateAllFromShadowElement" opts (\lo l -> ANW.locateAllFromShadowElement' lo shadowLoc l)
 
 locateAllFromShadowElement' ::
   forall es.
-  (WebDriver :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  (WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   Timeout ->
   Locator ->
   Locator ->
-  Eff es (Either CNW.ActionException [ElementId])
-locateAllFromShadowElement' t shadowLoc = runWithTimeout t $ \opts -> retryEither "locateAllFromShadowElement" opts (\lo l -> ANW.locateAllFromShadowElement' lo shadowLoc l)
+  Eff es [ElementId]
+locateAllFromShadowElement' t shadowLoc = runWithTimeout t $ \opts -> retryEitherThrow "locateAllFromShadowElement" opts (\lo l -> ANW.locateAllFromShadowElement' lo shadowLoc l)
 
 locateAllFromShadowElement ::
   forall es.
-  (WebDriver :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  (WebDriver :> es, Error CNW.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   Locator ->
   Locator ->
-  Eff es (Either CNW.ActionException [ElementId])
-locateAllFromShadowElement shadowLoc = runWithDefaults $ \opts -> retryEither "locateAllFromShadowElement" opts (\lo l -> ANW.locateAllFromShadowElement' lo shadowLoc l)
+  Eff es [ElementId]
+locateAllFromShadowElement shadowLoc = runWithDefaults $ \opts -> retryEitherThrow "locateAllFromShadowElement" opts (\lo l -> ANW.locateAllFromShadowElement' lo shadowLoc l)
 
 -- ---------------------------------------------------------------------------
 -- Element Actions
