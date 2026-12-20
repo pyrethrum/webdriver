@@ -1,6 +1,6 @@
 module WebDriverPreCore.Utils.Wait
   ( TimoutException (..),
-    RetryTimoutException (..),
+    RetryException (..),
     wait,
     waitOpt,
     waitJust,
@@ -34,7 +34,7 @@ instance Exception TimoutException
 -- | Failure reported by 'retry': either the timeout was reached while the
 -- action kept throwing retryable exceptions, or the action threw an exception
 -- that 'retryable' did not consider retryable.
-data RetryTimoutException
+data RetryException
   = RetryTimout
       { action :: Text,
         fullDescription :: Text,
@@ -45,7 +45,7 @@ data RetryTimoutException
   | UnexpectedException SomeException
   deriving (Show)
 
-instance Exception RetryTimoutException
+instance Exception RetryException
 
 -- wait params
 data WaitParams m a = MkWaitParams
@@ -139,7 +139,7 @@ data RetryParams m a = MkRetryParams
     action :: m a
   }
 
-retry :: forall m a. (Monad m) => RetryParams m a -> m (Either RetryTimoutException a)
+retry :: forall m a. (Monad m) => RetryParams m a -> m (Either RetryException a)
 retry MkRetryParams {..} = do
   result <-
     waitLoop
@@ -171,7 +171,7 @@ retry MkRetryParams {..} = do
         <> "; last exception: "
         <> either (pack . displayException) (const "") r
 
-    retryFail :: Either SomeException a -> Word -> m (Either RetryTimoutException (Either SomeException a))
+    retryFail :: Either SomeException a -> Word -> m (Either RetryException (Either SomeException a))
     retryFail r nTry =
       pure . Left $
         RetryTimout

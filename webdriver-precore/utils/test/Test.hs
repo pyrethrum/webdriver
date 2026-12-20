@@ -13,7 +13,7 @@ import Test.Tasty.HUnit (assertFailure, testCase, (@?=))
 import WebDriverPreCore.Utils.Timeout (Timeout (MkTimeout), describe, second)
 import WebDriverPreCore.Utils.Wait
   ( RetryParams (..),
-    RetryTimoutException (..),
+    RetryException (..),
     TimoutException (..),
     WaitJustParams (..),
     WaitParams (..),
@@ -235,12 +235,12 @@ instance Exception RetryError
 type RetryM = ExceptT SomeException (StateT Timeout (Writer [Text]))
 
 data RetryResult a = MkRetryResult
-  { outcome :: Either RetryTimoutException a,
+  { outcome :: Either RetryException a,
     endTime :: Timeout,
     messages :: [Text]
   }
 
-runRetry :: RetryM (Either RetryTimoutException a) -> RetryResult a
+runRetry :: RetryM (Either RetryException a) -> RetryResult a
 runRetry m =
   let ((eitherOutcome, endTime), messages) = runWriter (runStateT (runExceptT m) (MkTimeout 0))
       outcome =

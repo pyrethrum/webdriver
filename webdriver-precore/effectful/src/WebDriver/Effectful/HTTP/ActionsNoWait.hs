@@ -98,7 +98,8 @@ import WebDriver.Effectful.Logger.Effect (Logger, logDebug)
 import WebDriverPreCore.Extended.Common.Locatable (Locatable)
 import WebDriverPreCore.Extended.Common.Locatable qualified as L
 import WebDriverPreCore.Extended.Common.Locate (Locator)
-import WebDriverPreCore.Extended.Common.NoWait (ActionException (..), fromLocateException)
+import WebDriverPreCore.Extended.Common.Action (ActionException, fromNoWaitException)
+import WebDriverPreCore.Extended.Common.NoWait (fromLocateException)
 import WebDriverPreCore.Extended.Common.NoWait qualified as CNW
 import WebDriverPreCore.Extended.HTTP.Locate
   ( ExtendedRoleLocateSingleton (..),
@@ -114,7 +115,7 @@ import WebDriverPreCore.HTTP.Protocol
     ShadowRootElementId,
     WindowRect,
   )
-import WebDriverPreCore.Utils.Utils (bindRight, throwLeft, txt)
+import WebDriverPreCore.Utils.Utils (bindRight, bindRight', throwLeft, txt)
 
 -- | Default locate options for no-wait actions.
 defHttpOpts :: LocateOpts
@@ -160,7 +161,7 @@ withLocateOpts f = ask @LocateOpts >>= f
 
 locAction' :: forall es r loc. (Locatable loc ElementId, Error ActionException :> es, WebDriver :> es, Logger :> es) => LocateOpts -> (ElementId -> Eff es r) -> loc -> Eff es r
 locAction' opts action loc =
-  CNW.runLocElmAction' opts elmActions (fmap Right . action) loc >>= throwLeft throwError
+  CNW.runLocElmAction' opts elmActions (fmap Right . action) loc >>= throwLeft throwError . first fromNoWaitException
 
 -- | Locate an element, returning it or the locate error.
 locate' :: forall loc es. (Locatable loc ElementId, WebDriver :> es, Logger :> es) => LocateOpts -> loc -> Eff es (Either LocateException ElementId)
@@ -198,7 +199,7 @@ locateAllFromElm el loc = withLocateOpts $ \opts -> locateAllFromElm' opts el lo
 shadowRoot' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es) => LocateOpts -> loc -> Eff es (Either ActionException ShadowRootElementId)
 shadowRoot' opts shadowLoc =
   CNW.runLocElmAction' opts elmActions (pure . Right) shadowLoc
-    >>= bindRight (fmap Right . getElementShadowRoot)
+    >>= bindRight' fromNoWaitException (fmap Right . getElementShadowRoot)
 
 -- https://hackage-content.haskell.org/package/base-4.22.0.0/docs/Control-Exception.html#g:2
 shadowRoot :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => loc -> Eff es (Either ActionException ShadowRootElementId)
@@ -207,7 +208,7 @@ shadowRoot shadowLoc = withLocateOpts $ \opts -> shadowRoot' opts shadowLoc
 locateFromShadowElement' :: forall es. (WebDriver :> es, Logger :> es) => LocateOpts -> Locator -> Locator -> Eff es (Either ActionException ElementId)
 locateFromShadowElement' opts shadowLoc loc =
   shadowRoot' opts shadowLoc
-    >>= bindRight \sroot -> first fromLocateException <$> HL.locateFromShadowElement locActions opts sroot loc
+    >>= bindRight \sroot -> first (fromNoWaitException . fromLocateException) <$> HL.locateFromShadowElement locActions opts sroot loc
 
 locateFromShadowElement :: forall es. (WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => Locator -> Locator -> Eff es (Either ActionException ElementId)
 locateFromShadowElement shadowLoc loc = withLocateOpts $ \opts -> locateFromShadowElement' opts shadowLoc loc
@@ -215,7 +216,7 @@ locateFromShadowElement shadowLoc loc = withLocateOpts $ \opts -> locateFromShad
 locateAllFromShadowElement' :: forall es. (WebDriver :> es, Logger :> es) => LocateOpts -> Locator -> Locator -> Eff es (Either ActionException [ElementId])
 locateAllFromShadowElement' opts shadowLoc loc =
   shadowRoot' opts shadowLoc
-    >>= bindRight \sroot -> first fromLocateException <$> HL.locateAllFromShadowElement locActions opts sroot loc
+    >>= bindRight \sroot -> first (fromNoWaitException . fromLocateException) <$> HL.locateAllFromShadowElement locActions opts sroot loc
 
 locateAllFromShadowElement :: forall es. (WebDriver :> es, Logger :> es, Reader LocateOpts :> es) => Locator -> Locator -> Eff es (Either ActionException [ElementId])
 locateAllFromShadowElement shadowLoc loc = withLocateOpts $ \opts -> locateAllFromShadowElement' opts shadowLoc loc

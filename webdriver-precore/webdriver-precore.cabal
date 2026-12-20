@@ -397,6 +397,7 @@ library webdriver-precore-extended
       WebDriverPreCore.Extended.BiDi.Locate
       WebDriverPreCore.Extended.Common.Locatable
 
+      WebDriverPreCore.Extended.Common.Action
       WebDriverPreCore.Extended.Common.NoWait
 
       -- Universal capabilities for both protocols
