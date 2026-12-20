@@ -34,6 +34,7 @@ fromLocateException = \case
 data DriverTarget
   = Locator Locator
   | ElementId ElementId
+  | SessionTarget
   deriving (Show, Eq)
 
 data NoWaitException

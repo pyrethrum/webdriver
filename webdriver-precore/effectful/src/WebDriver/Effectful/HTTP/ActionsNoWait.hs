@@ -34,8 +34,8 @@ module WebDriver.Effectful.HTTP.ActionsNoWait
     clear,
     sendKeys',
     sendKeys,
-    screenshot',
-    screenshot,
+    elementScreenshot',
+    elementScreenshot,
     isSelected',
     isSelected,
     getAttribute',
@@ -58,6 +58,10 @@ module WebDriver.Effectful.HTTP.ActionsNoWait
     getComputedRole,
     getComputedLabel',
     getComputedLabel,
+
+    -- * User Actions / Prompts
+    performActions,
+    releaseActions,
   )
 where
 
@@ -91,6 +95,8 @@ import WebDriver.Effectful.HTTP.Base.Actions
     getElementText,
     isElementEnabled,
     isElementSelected,
+    performActions,
+    releaseActions,
     takeElementScreenshot,
   )
 import WebDriver.Effectful.HTTP.Base.Effect (WebDriver)
@@ -246,12 +252,12 @@ sendKeys :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> 
 sendKeys loc keys = withLocateOpts $ \opts -> sendKeys' opts loc keys
 
 -- | Locate an element and take a screenshot of it, signalling any failure via 'Error'.
-screenshot' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> Eff es Text
-screenshot' opts = locAction' opts takeElementScreenshot
+elementScreenshot' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> Eff es Text
+elementScreenshot' opts = locAction' opts takeElementScreenshot
 
 -- | Locate an element and take a screenshot of it, signalling any failure via 'Error'.
-screenshot :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> Eff es Text
-screenshot loc = withLocateOpts $ \opts -> screenshot' opts loc
+elementScreenshot :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> Eff es Text
+elementScreenshot loc = withLocateOpts $ \opts -> elementScreenshot' opts loc
 
 -- | Locate an element and check whether it is selected, signalling any failure via 'Error'.
 isSelected' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> Eff es Bool

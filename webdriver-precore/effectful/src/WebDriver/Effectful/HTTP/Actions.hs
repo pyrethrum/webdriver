@@ -10,11 +10,26 @@
 --
 -- * @f@    — reads options from 'ActionsOpts' in the 'Reader' effect.
 -- * @f'@   — takes a leading 'Timeout' that overrides 'defaultTimeout'.
--- * @f''@  — takes a leading 'Opts', so any option may be overridden.
+-- * @f''@  — takes a leading 'Opts' (or 'WaitOpts' for the alert functions,
+--   which do not locate), so any option may be overridden.
 --
 -- All actions, including the locate functions, signal the final failure as an
 -- 'ActionException' through the 'Error' effect, as in
 -- "WebDriver.Effectful.HTTP.ActionsNoWait".
+--
+-- In addition to the located actions above, this module re-exports the
+-- non-locating operations from "WebDriver.Effectful.HTTP.Base.Actions"
+-- unchanged ('navigateTo', 'getTitle', 'switchToFrame', 'addCookie',
+-- 'performActions', 'takeScreenshot', 'acceptAlert', etc.). These take no
+-- 'Locator' and never resolve or dereference an element, so there is no
+-- locate-then-act race for the retry loop to fix: the retry here exists
+-- solely to re-resolve a 'Locator' against the current DOM between attempts.
+-- Many of these commands are also not idempotent — e.g. 'performActions' may
+-- dispatch input events before reporting a failure, so re-sending a stale
+-- payload would duplicate side effects rather than repair them. They are
+-- therefore exposed as direct pass-throughs carrying only their original
+-- @WebDriver :> es@ constraint, with no 'Timeout' / 'Opts' / 'Error'
+-- involvement.
 module WebDriver.Effectful.HTTP.Actions
   ( -- * Options
     WaitOpts (..),
@@ -59,9 +74,9 @@ module WebDriver.Effectful.HTTP.Actions
     sendKeys'',
     sendKeys',
     sendKeys,
-    screenshot'',
-    screenshot',
-    screenshot,
+    elementScreenshot'',
+    elementScreenshot',
+    elementScreenshot,
     isSelected'',
     isSelected',
     isSelected,
@@ -95,6 +110,89 @@ module WebDriver.Effectful.HTTP.Actions
     getComputedLabel'',
     getComputedLabel',
     getComputedLabel,
+
+    -- * Non-locating operations
+    --
+    -- Pass-throughs from "WebDriver.Effectful.HTTP.Base.Actions". These are
+    -- re-exported unchanged: they do not locate an element, so the
+    -- locate-and-retry machinery above does not apply (see the module
+    -- description for why retrying them would be wrong).
+
+    -- Root
+    status,
+
+    -- Session
+    getTimeouts,
+    setTimeouts,
+
+    -- Navigation
+    navigateTo,
+    getCurrentUrl,
+    back,
+    forward,
+    refresh,
+    getTitle,
+
+    -- Windows
+    getWindowHandle,
+    getWindowHandles,
+    newWindow,
+    closeWindow,
+    switchToWindow'',
+    switchToWindow',
+    switchToWindow,
+    getWindowRect,
+    setWindowRect,
+    maximizeWindow,
+    minimizeWindow,
+    fullScreenWindow,
+
+    -- Frames
+    switchToFrame'',
+    switchToFrame',
+    switchToFrame,
+    switchToParentFrame,
+
+    -- Page / Script
+    getPageSource,
+    executeScript,
+    executeScriptAsync,
+
+    -- Cookies
+    addCookie,
+    getAllCookies,
+    getNamedCookie'',
+    getNamedCookie',
+    getNamedCookie,
+    deleteCookie'',
+    deleteCookie',
+    deleteCookie,
+    deleteAllCookies,
+
+    -- User Actions / Prompts
+    performActions,
+    releaseActions,
+    dismissAlert'',
+    dismissAlert',
+    dismissAlert,
+    acceptAlert'',
+    acceptAlert',
+    acceptAlert,
+    getAlertText'',
+    getAlertText',
+    getAlertText,
+    sendAlertText'',
+    sendAlertText',
+    sendAlertText,
+
+    -- Screenshots / Print
+    takeScreenshot,
+    printPage,
+
+    -- Active Element
+    getActiveElement'',
+    getActiveElement',
+    getActiveElement,
   )
 where
 
@@ -107,9 +205,42 @@ import Effectful.Error.Dynamic (Error, handleError, throwError)
 import Effectful.Exception (catch, throwIO)
 import Effectful.Reader.Static (Reader, asks)
 import WebDriver.Effectful.HTTP.ActionsNoWait qualified as ANW
+import WebDriver.Effectful.HTTP.Base.Actions
+  ( addCookie,
+    back,
+    closeWindow,
+    deleteAllCookies,
+    executeScript,
+    executeScriptAsync,
+    forward,
+    fullScreenWindow,
+    getAllCookies,
+    getCurrentUrl,
+    getPageSource,
+    getTimeouts,
+    getTitle,
+    getWindowHandle,
+    getWindowHandles,
+    getWindowRect,
+    maximizeWindow,
+    minimizeWindow,
+    navigateTo,
+    newWindow,
+    performActions,
+    printPage,
+    refresh,
+    releaseActions,
+    setTimeouts,
+    setWindowRect,
+    status,
+    switchToParentFrame,
+    takeScreenshot,
+  )
+import WebDriver.Effectful.HTTP.Base.Actions qualified as BaseA
 import WebDriver.Effectful.HTTP.Base.Effect (WebDriver)
 import WebDriver.Effectful.Logger.Effect (Logger, logDebug)
 import WebDriver.Effectful.WaitPrimative qualified as WP
+import WebDriverPreCore.Error (WebDriverException)
 import WebDriverPreCore.Extended.Common.Action qualified as CA
 import WebDriverPreCore.Extended.Common.Locatable (Locatable)
 import WebDriverPreCore.Extended.Common.Locate (LocateException, Locator)
@@ -121,7 +252,10 @@ import WebDriverPreCore.Extended.HTTP.Locate
   )
 import WebDriverPreCore.Extended.Locators (DisplayedCheck)
 import WebDriverPreCore.HTTP.Protocol
-  ( ElementId,
+  ( Cookie,
+    ElementId,
+    FrameReference,
+    Handle,
     ShadowRootElementId,
     WindowRect,
   )
@@ -309,6 +443,57 @@ retryEitherThrow ::
   loc ->
   Eff es r
 retryEitherThrow desc act = runWithDefaults $ \opts -> retryEitherThrow'' desc opts act
+
+-- ---------------------------------------------------------------------------
+-- Retry helpers for non-locating base actions
+-- ---------------------------------------------------------------------------
+
+-- | Convert a session-level driver failure into an 'CA.ActionException' with a
+-- 'CNW.SessionTarget', so the retry predicate in
+-- "WebDriverPreCore.Extended.Common.Action" can classify it (no locator or
+-- element is involved in these commands).
+sessionTargetException :: WebDriverException -> CA.ActionException
+sessionTargetException e = CA.DriverException e CNW.SessionTarget
+
+-- | Run a non-locating 'WebDriver' action with retry, re-raising driver
+-- failures as 'CA.ActionException' so they are classified by 'CA.retryable',
+-- with explicit 'WaitOpts'.
+retryBase'' ::
+  forall es r.
+  (Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
+  Text ->
+  WaitOpts ->
+  Eff es r ->
+  Eff es r
+retryBase'' desc opts action =
+  runRetry
+    CA.retryable
+    desc
+    opts.defaultTimeout
+    opts.defaultPauseDuration
+    (catch action (throwIO . toException . sessionTargetException))
+    >>= either (throwError . actionExceptionFromTimeout) pure
+
+-- | 'retryBase''' with a leading 'Timeout' that overrides 'defaultTimeout'.
+retryBase' ::
+  forall es r.
+  (Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Text ->
+  Timeout ->
+  Eff es r ->
+  Eff es r
+retryBase' desc t action =
+  asks @ActionsOpts (.waitOpts) >>= \opts -> retryBase'' desc (MkWaitOpts {defaultTimeout = t, defaultPauseDuration = opts.defaultPauseDuration}) action
+
+-- | 'retryBase''' reading the options from the 'Reader' effect.
+retryBase ::
+  forall es r.
+  (Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Text ->
+  Eff es r ->
+  Eff es r
+retryBase desc action =
+  asks @ActionsOpts (.waitOpts) >>= \opts -> retryBase'' desc opts action
 
 -- ---------------------------------------------------------------------------
 -- Option plumbing (the three helpers, implemented in terms of each other)
@@ -616,28 +801,28 @@ sendKeys ::
 sendKeys loc keys = retryThrow "sendKeys" (\lo l -> ANW.sendKeys' lo l keys) loc
 
 -- | Locate an element and take a screenshot of it, retrying until successful.
-screenshot'' ::
+elementScreenshot'' ::
   forall loc es.
   (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
   Opts ->
   loc ->
   Eff es Text
-screenshot'' opts = retryThrow'' "screenshot" opts ANW.screenshot'
+elementScreenshot'' opts = retryThrow'' "elementScreenshot" opts ANW.elementScreenshot'
 
-screenshot' ::
+elementScreenshot' ::
   forall loc es.
   (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   Timeout ->
   loc ->
   Eff es Text
-screenshot' t = retryThrow' "screenshot" t ANW.screenshot'
+elementScreenshot' t = retryThrow' "elementScreenshot" t ANW.elementScreenshot'
 
-screenshot ::
+elementScreenshot ::
   forall loc es.
   (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   loc ->
   Eff es Text
-screenshot = retryThrow "screenshot" ANW.screenshot'
+elementScreenshot = retryThrow "elementScreenshot" ANW.elementScreenshot'
 
 -- | Locate an element and check whether it is selected, retrying until
 -- successful.
@@ -917,3 +1102,243 @@ getComputedLabel ::
   loc ->
   Eff es Text
 getComputedLabel = retryThrow "getComputedLabel" ANW.getComputedLabel'
+
+-- ---------------------------------------------------------------------------
+-- Alerts (retrying)
+-- ---------------------------------------------------------------------------
+
+-- | Dismiss a dialog, retrying on 'NoSuchAlert' until the timeout elapses,
+-- with explicit 'WaitOpts'.
+dismissAlert'' ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
+  WaitOpts ->
+  Eff es ()
+dismissAlert'' opts = retryBase'' "dismissAlert" opts BaseA.dismissAlert
+
+-- | 'dismissAlert''' with a leading 'Timeout' that overrides 'defaultTimeout'.
+dismissAlert' ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Timeout ->
+  Eff es ()
+dismissAlert' t = retryBase' "dismissAlert" t BaseA.dismissAlert
+
+-- | 'dismissAlert''' reading the options from the 'Reader' effect.
+dismissAlert ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Eff es ()
+dismissAlert = retryBase "dismissAlert" BaseA.dismissAlert
+
+-- | Accept a dialog, retrying on 'NoSuchAlert' until the timeout elapses,
+-- with explicit 'WaitOpts'.
+acceptAlert'' ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
+  WaitOpts ->
+  Eff es ()
+acceptAlert'' opts = retryBase'' "acceptAlert" opts BaseA.acceptAlert
+
+-- | 'acceptAlert''' with a leading 'Timeout' that overrides 'defaultTimeout'.
+acceptAlert' ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Timeout ->
+  Eff es ()
+acceptAlert' t = retryBase' "acceptAlert" t BaseA.acceptAlert
+
+-- | 'acceptAlert''' reading the options from the 'Reader' effect.
+acceptAlert ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Eff es ()
+acceptAlert = retryBase "acceptAlert" BaseA.acceptAlert
+
+-- | Get the text of a dialog, retrying on 'NoSuchAlert' until the timeout
+-- elapses, with explicit 'WaitOpts'.
+getAlertText'' ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
+  WaitOpts ->
+  Eff es Text
+getAlertText'' opts = retryBase'' "getAlertText" opts BaseA.getAlertText
+
+-- | 'getAlertText''' with a leading 'Timeout' that overrides 'defaultTimeout'.
+getAlertText' ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Timeout ->
+  Eff es Text
+getAlertText' t = retryBase' "getAlertText" t BaseA.getAlertText
+
+-- | 'getAlertText''' reading the options from the 'Reader' effect.
+getAlertText ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Eff es Text
+getAlertText = retryBase "getAlertText" BaseA.getAlertText
+
+-- | Send text to a dialog, retrying on 'NoSuchAlert' until the timeout
+-- elapses, with explicit 'WaitOpts'.
+sendAlertText'' ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
+  WaitOpts ->
+  Text ->
+  Eff es ()
+sendAlertText'' opts prompt = retryBase'' "sendAlertText" opts (BaseA.sendAlertText prompt)
+
+-- | 'sendAlertText''' with a leading 'Timeout' that overrides 'defaultTimeout'.
+sendAlertText' ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Timeout ->
+  Text ->
+  Eff es ()
+sendAlertText' t prompt = retryBase' "sendAlertText" t (BaseA.sendAlertText prompt)
+
+-- | 'sendAlertText''' reading the options from the 'Reader' effect.
+sendAlertText ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Text ->
+  Eff es ()
+sendAlertText prompt = retryBase "sendAlertText" (BaseA.sendAlertText prompt)
+
+-- ---------------------------------------------------------------------------
+-- Window / frame / cookie / active-element retrying pass-throughs
+-- ---------------------------------------------------------------------------
+
+-- | Switch to a window handle, retrying on 'NoSuchWindow' until the timeout
+-- elapses, with explicit 'WaitOpts'.
+switchToWindow'' ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
+  WaitOpts ->
+  Handle ->
+  Eff es ()
+switchToWindow'' opts handle = retryBase'' "switchToWindow" opts (BaseA.switchToWindow handle)
+
+-- | 'switchToWindow''' with a leading 'Timeout' that overrides 'defaultTimeout'.
+switchToWindow' ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Timeout ->
+  Handle ->
+  Eff es ()
+switchToWindow' t handle = retryBase' "switchToWindow" t (BaseA.switchToWindow handle)
+
+-- | 'switchToWindow''' reading the options from the 'Reader' effect.
+switchToWindow ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Handle ->
+  Eff es ()
+switchToWindow handle = retryBase "switchToWindow" (BaseA.switchToWindow handle)
+
+-- | Switch to a frame, retrying on 'NoSuchFrame' until the timeout elapses,
+-- with explicit 'WaitOpts'.
+switchToFrame'' ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
+  WaitOpts ->
+  FrameReference ->
+  Eff es ()
+switchToFrame'' opts ref = retryBase'' "switchToFrame" opts (BaseA.switchToFrame ref)
+
+-- | 'switchToFrame''' with a leading 'Timeout' that overrides 'defaultTimeout'.
+switchToFrame' ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Timeout ->
+  FrameReference ->
+  Eff es ()
+switchToFrame' t ref = retryBase' "switchToFrame" t (BaseA.switchToFrame ref)
+
+-- | 'switchToFrame''' reading the options from the 'Reader' effect.
+switchToFrame ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  FrameReference ->
+  Eff es ()
+switchToFrame ref = retryBase "switchToFrame" (BaseA.switchToFrame ref)
+
+-- | Get a named cookie, retrying on 'NoSuchCookie' until the timeout elapses,
+-- with explicit 'WaitOpts'.
+getNamedCookie'' ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
+  WaitOpts ->
+  Text ->
+  Eff es Cookie
+getNamedCookie'' opts name = retryBase'' "getNamedCookie" opts (BaseA.getNamedCookie name)
+
+-- | 'getNamedCookie''' with a leading 'Timeout' that overrides 'defaultTimeout'.
+getNamedCookie' ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Timeout ->
+  Text ->
+  Eff es Cookie
+getNamedCookie' t name = retryBase' "getNamedCookie" t (BaseA.getNamedCookie name)
+
+-- | 'getNamedCookie''' reading the options from the 'Reader' effect.
+getNamedCookie ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Text ->
+  Eff es Cookie
+getNamedCookie name = retryBase "getNamedCookie" (BaseA.getNamedCookie name)
+
+-- | Delete a named cookie, retrying on 'NoSuchCookie' until the timeout
+-- elapses, with explicit 'WaitOpts'.
+deleteCookie'' ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
+  WaitOpts ->
+  Text ->
+  Eff es ()
+deleteCookie'' opts name = retryBase'' "deleteCookie" opts (BaseA.deleteCookie name)
+
+-- | 'deleteCookie''' with a leading 'Timeout' that overrides 'defaultTimeout'.
+deleteCookie' ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Timeout ->
+  Text ->
+  Eff es ()
+deleteCookie' t name = retryBase' "deleteCookie" t (BaseA.deleteCookie name)
+
+-- | 'deleteCookie''' reading the options from the 'Reader' effect.
+deleteCookie ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Text ->
+  Eff es ()
+deleteCookie name = retryBase "deleteCookie" (BaseA.deleteCookie name)
+
+-- | Get the active element, retrying on 'NoSuchElement' until the timeout
+-- elapses, with explicit 'WaitOpts'.
+getActiveElement'' ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
+  WaitOpts ->
+  Eff es ElementId
+getActiveElement'' opts = retryBase'' "getActiveElement" opts BaseA.getActiveElement
+
+-- | 'getActiveElement''' with a leading 'Timeout' that overrides
+-- 'defaultTimeout'.
+getActiveElement' ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Timeout ->
+  Eff es ElementId
+getActiveElement' t = retryBase' "getActiveElement" t BaseA.getActiveElement
+
+-- | 'getActiveElement''' reading the options from the 'Reader' effect.
+getActiveElement ::
+  forall es.
+  (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Eff es ElementId
+getActiveElement = retryBase "getActiveElement" BaseA.getActiveElement
