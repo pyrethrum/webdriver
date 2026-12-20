@@ -196,14 +196,15 @@ module WebDriver.Effectful.HTTP.Actions
   )
 where
 
-import Control.Exception (SomeException, toException)
+import Control.Exception (toException)
 import Data.Aeson (Value)
 import Data.Bifunctor (first)
 import Data.Text (Text)
 import Effectful (Eff, (:>))
 import Effectful.Error.Dynamic (Error, handleError, throwError)
-import Effectful.Exception (catch, throwIO)
+import Effectful.Exception (throwIO)
 import Effectful.Reader.Static (Reader, asks)
+import WebDriver.Effectful.Common.Wait (WaitOpts (..), actionExceptionFromTimeout, retryBase'', runRetry)
 import WebDriver.Effectful.HTTP.ActionsNoWait qualified as ANW
 import WebDriver.Effectful.HTTP.Base.Actions
   ( addCookie,
@@ -238,9 +239,8 @@ import WebDriver.Effectful.HTTP.Base.Actions
   )
 import WebDriver.Effectful.HTTP.Base.Actions qualified as BaseA
 import WebDriver.Effectful.HTTP.Base.Effect (WebDriver)
-import WebDriver.Effectful.Logger.Effect (Logger, logDebug)
+import WebDriver.Effectful.Logger.Effect (Logger)
 import WebDriver.Effectful.WaitPrimative qualified as WP
-import WebDriverPreCore.Error (WebDriverException)
 import WebDriverPreCore.Extended.Common.Action qualified as CA
 import WebDriverPreCore.Extended.Common.Locatable (Locatable)
 import WebDriverPreCore.Extended.Common.Locate (LocateException, Locator)
@@ -260,18 +260,10 @@ import WebDriverPreCore.HTTP.Protocol
     WindowRect,
   )
 import WebDriverPreCore.Utils.Timeout (Timeout, milliseconds, seconds)
-import WebDriverPreCore.Utils.Utils (txt)
-import WebDriverPreCore.Utils.Wait qualified as W
 
 -- ---------------------------------------------------------------------------
 -- Options
 -- ---------------------------------------------------------------------------
-
--- | Wait options for the high-level actions.
-data WaitOpts = MkWaitOpts
-  { defaultTimeout :: Timeout,
-    defaultPauseDuration :: Timeout
-  }
 
 -- | Reader environment for the high-level actions.
 data ActionsOpts = MkActionsOpts
@@ -334,39 +326,6 @@ setTimeout t MkOpts {jsRecheckDisplayed, extendedRoleLocation, singletonCardinal
 -- ---------------------------------------------------------------------------
 -- Retry helpers
 -- ---------------------------------------------------------------------------
-
--- | Run an action with retry, where the action reports failure by throwing an
--- 'Exception'. The 'retryable' predicate decides whether another attempt is
--- worthwhile; 'pauseDuration' is slept between attempts and 'timeout' bounds
--- the whole retry loop.
-runRetry ::
-  forall es r.
-  (Logger :> es, WP.WaitPrimative :> es) =>
-  (SomeException -> Bool) ->
-  Text ->
-  Timeout ->
-  Timeout ->
-  Eff es r ->
-  Eff es (Either W.RetryException r)
-runRetry retryable' desc timeout pauseDuration action =
-  W.retry
-    W.MkRetryParams
-      { catch = catch,
-        retryable = retryable',
-        getMonotonicTime = WP.getMonotonicTime,
-        delay = WP.sleep,
-        trace = logDebug . txt,
-        pauseDuration = pauseDuration,
-        timeout = timeout,
-        description = desc,
-        action = action
-      }
-
--- | Recover the final 'ActionException' from a failed retry loop.
-actionExceptionFromTimeout :: W.RetryException -> CA.ActionException
-actionExceptionFromTimeout = \case
-  W.RetryTimout {lastException} -> CA.fromSomeException lastException
-  W.UnexpectedException e -> CA.fromSomeException e
 
 -- | Run an ActionsNoWait action that signals failure through the 'Error'
 -- effect, retrying until timeout, with explicit 'Opts'.
@@ -448,33 +407,9 @@ retryEitherThrow desc act = runWithDefaults $ \opts -> retryEitherThrow'' desc o
 -- Retry helpers for non-locating base actions
 -- ---------------------------------------------------------------------------
 
--- | Convert a session-level driver failure into an 'CA.ActionException' with a
--- 'CNW.SessionTarget', so the retry predicate in
--- "WebDriverPreCore.Extended.Common.Action" can classify it (no locator or
--- element is involved in these commands).
-sessionTargetException :: WebDriverException -> CA.ActionException
-sessionTargetException e = CA.DriverException e CNW.SessionTarget
-
--- | Run a non-locating 'WebDriver' action with retry, re-raising driver
--- failures as 'CA.ActionException' so they are classified by 'CA.retryable',
--- with explicit 'WaitOpts'.
-retryBase'' ::
-  forall es r.
-  (Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
-  Text ->
-  WaitOpts ->
-  Eff es r ->
-  Eff es r
-retryBase'' desc opts action =
-  runRetry
-    CA.retryable
-    desc
-    opts.defaultTimeout
-    opts.defaultPauseDuration
-    (catch action (throwIO . toException . sessionTargetException))
-    >>= either (throwError . actionExceptionFromTimeout) pure
-
--- | 'retryBase''' with a leading 'Timeout' that overrides 'defaultTimeout'.
+-- | Run a non-locating 'WebDriver' action with retry, reading the 'WaitOpts'
+-- from the 'Reader' 'ActionsOpts', with a leading 'Timeout' that overrides
+-- 'defaultTimeout'.
 retryBase' ::
   forall es r.
   (Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
@@ -485,7 +420,7 @@ retryBase' ::
 retryBase' desc t action =
   asks @ActionsOpts (.waitOpts) >>= \opts -> retryBase'' desc (MkWaitOpts {defaultTimeout = t, defaultPauseDuration = opts.defaultPauseDuration}) action
 
--- | 'retryBase''' reading the options from the 'Reader' effect.
+-- | 'retryBase''' reading the options from the 'Reader' 'ActionsOpts'.
 retryBase ::
   forall es r.
   (Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>

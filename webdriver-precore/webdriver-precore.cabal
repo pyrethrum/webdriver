@@ -457,6 +457,7 @@ library webdriver-effectful
   exposed-modules:
       WebDriver.Effectful
       WebDriver.Effectful.App
+      WebDriver.Effectful.Common.Wait
       WebDriver.Effectful.Logger
       WebDriver.Effectful.Logger.Effect
       WebDriver.Effectful.Logger.KatipInterpreter

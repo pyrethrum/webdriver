@@ -6,6 +6,7 @@ module WebDriverPreCore.Utils.Wait
     waitJust,
     waitJustOpt,
     retry,
+    retryOpt,
     WaitParams (..),
     WaitJustParams (..),
     RetryParams (..),
@@ -182,6 +183,17 @@ retry MkRetryParams {..} = do
             lastException =
               r & either id (const $ error "retry: timed out after a successful action")
           }
+
+-- | Like 'retry', but a timeout yields 'Right' 'Nothing', success yields
+-- 'Right' ('Just' a), and an unretryable exception is returned as 'Left' of
+-- the original exception.
+retryOpt :: (Monad m) => RetryParams m a -> m (Either SomeException (Maybe a))
+retryOpt = fmap (either toResult (Right . Just)) . retry
+  where
+    toResult :: RetryException -> Either SomeException (Maybe a)
+    toResult = \case
+      RetryTimout {} -> Right Nothing
+      UnexpectedException e -> Left e
 
 -- | Retry loop shared by 'wait' and 'retry'. It runs 'action' until
 -- 'complete' returns 'True' or the 'timeout' is exceeded. When the timeout is
