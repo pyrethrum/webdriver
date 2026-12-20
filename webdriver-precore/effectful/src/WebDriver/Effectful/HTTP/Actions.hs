@@ -112,7 +112,7 @@ import WebDriver.Effectful.Logger.Effect (Logger, logDebug)
 import WebDriver.Effectful.WaitPrimative qualified as WP
 import WebDriverPreCore.Extended.Common.Action qualified as CA
 import WebDriverPreCore.Extended.Common.Locatable (Locatable)
-import WebDriverPreCore.Extended.Common.Locate (Locator)
+import WebDriverPreCore.Extended.Common.Locate (LocateException, Locator)
 import WebDriverPreCore.Extended.Common.NoWait qualified as CNW
 import WebDriverPreCore.Extended.HTTP.Locate
   ( ExtendedRoleLocateSingleton,
@@ -235,8 +235,8 @@ actionExceptionFromTimeout = \case
   W.UnexpectedException e -> CA.fromSomeException e
 
 -- | Run an ActionsNoWait action that signals failure through the 'Error'
--- effect, retrying until timeout.
-retryThrow ::
+-- effect, retrying until timeout, with explicit 'Opts'.
+retryThrow'' ::
   forall loc es r.
   (Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
   Text ->
@@ -244,7 +244,7 @@ retryThrow ::
   (LocateOpts -> loc -> Eff es r) ->
   loc ->
   Eff es r
-retryThrow desc opts act loc =
+retryThrow'' desc opts act loc =
   runRetry
     CA.retryable
     desc
@@ -253,10 +253,31 @@ retryThrow desc opts act loc =
     (handleError @CA.ActionException (\_ ex -> throwIO (toException ex)) (act (toLocateOpts opts) loc))
     >>= either (throwError . actionExceptionFromTimeout) pure
 
+-- | 'retryThrow''' with a leading 'Timeout' that overrides 'defaultTimeout'.
+retryThrow' ::
+  forall loc es r.
+  (Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Text ->
+  Timeout ->
+  (LocateOpts -> loc -> Eff es r) ->
+  loc ->
+  Eff es r
+retryThrow' desc t act = runWithTimeout t $ \opts -> retryThrow'' desc opts act
+
+-- | 'retryThrow''' reading the options from the 'Reader' effect.
+retryThrow ::
+  forall loc es r.
+  (Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Text ->
+  (LocateOpts -> loc -> Eff es r) ->
+  loc ->
+  Eff es r
+retryThrow desc act = runWithDefaults $ \opts -> retryThrow'' desc opts act
+
 -- | Run an ActionsNoWait action that returns 'Either' 'ActionException' @r@,
 -- retrying until timeout and signalling the final failure through the 'Error'
--- effect.
-retryEitherThrow ::
+-- effect, with explicit 'Opts'.
+retryEitherThrow'' ::
   forall loc es r.
   (Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
   Text ->
@@ -264,8 +285,30 @@ retryEitherThrow ::
   (LocateOpts -> loc -> Eff es (Either CA.ActionException r)) ->
   loc ->
   Eff es r
-retryEitherThrow desc opts act =
-  retryThrow desc opts \lo l -> act lo l >>= either throwError pure
+retryEitherThrow'' desc opts act =
+  retryThrow'' desc opts \lo l -> act lo l >>= either throwError pure
+
+-- | 'retryEitherThrow''' with a leading 'Timeout' that overrides
+-- 'defaultTimeout'.
+retryEitherThrow' ::
+  forall loc es r.
+  (Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Text ->
+  Timeout ->
+  (LocateOpts -> loc -> Eff es (Either CA.ActionException r)) ->
+  loc ->
+  Eff es r
+retryEitherThrow' desc t act = runWithTimeout t $ \opts -> retryEitherThrow'' desc opts act
+
+-- | 'retryEitherThrow''' reading the options from the 'Reader' effect.
+retryEitherThrow ::
+  forall loc es r.
+  (Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Text ->
+  (LocateOpts -> loc -> Eff es (Either CA.ActionException r)) ->
+  loc ->
+  Eff es r
+retryEitherThrow desc act = runWithDefaults $ \opts -> retryEitherThrow'' desc opts act
 
 -- ---------------------------------------------------------------------------
 -- Option plumbing (the three helpers, implemented in terms of each other)
@@ -300,6 +343,12 @@ runWithDefaults ::
 runWithDefaults k loc =
   asks @ActionsOpts toOpts >>= \opts -> runWithTimeout opts.defaultTimeout k loc
 
+fromLocException :: LocateException -> CA.ActionException
+fromLocException = CA.fromNoWaitException . CNW.fromLocateException
+
+fromLocExceptionM :: forall m a. (Monad m) => m (Either LocateException a) -> m (Either CA.ActionException a)
+fromLocExceptionM = fmap (first fromLocException)
+
 -- ---------------------------------------------------------------------------
 -- Locating
 -- ---------------------------------------------------------------------------
@@ -311,7 +360,7 @@ locate'' ::
   Opts ->
   loc ->
   Eff es ElementId
-locate'' opts = retryEitherThrow "locate" opts (\lo l -> first (CA.fromNoWaitException . CNW.fromLocateException) <$> ANW.locate' lo l)
+locate'' opts = retryEitherThrow'' "locate" opts (\lo -> fromLocExceptionM . ANW.locate' lo)
 
 locate' ::
   forall loc es.
@@ -319,14 +368,14 @@ locate' ::
   Timeout ->
   loc ->
   Eff es ElementId
-locate' t = runWithTimeout t $ \opts -> retryEitherThrow "locate" opts (\lo l -> first (CA.fromNoWaitException . CNW.fromLocateException) <$> ANW.locate' lo l)
+locate' t = retryEitherThrow' "locate" t (\lo -> fromLocExceptionM . ANW.locate' lo)
 
 locate ::
   forall loc es.
   (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   loc ->
   Eff es ElementId
-locate = runWithDefaults $ \opts -> retryEitherThrow "locate" opts (\lo l -> first (CA.fromNoWaitException . CNW.fromLocateException) <$> ANW.locate' lo l)
+locate = retryEitherThrow "locate" (\lo -> fromLocExceptionM . ANW.locate' lo)
 
 -- | Locate an element from another element, retrying until it exists.
 locateFromElm'' ::
@@ -336,7 +385,7 @@ locateFromElm'' ::
   ElementId ->
   loc ->
   Eff es ElementId
-locateFromElm'' opts el = retryEitherThrow "locateFromElm" opts (\lo l -> first (CA.fromNoWaitException . CNW.fromLocateException) <$> ANW.locateFromElm' lo el l)
+locateFromElm'' opts el = retryEitherThrow'' "locateFromElm" opts (\lo -> fromLocExceptionM . ANW.locateFromElm' lo el)
 
 locateFromElm' ::
   forall loc es.
@@ -345,7 +394,7 @@ locateFromElm' ::
   ElementId ->
   loc ->
   Eff es ElementId
-locateFromElm' t el = runWithTimeout t $ \opts -> retryEitherThrow "locateFromElm" opts (\lo l -> first (CA.fromNoWaitException . CNW.fromLocateException) <$> ANW.locateFromElm' lo el l)
+locateFromElm' t el = retryEitherThrow' "locateFromElm" t (\lo -> fromLocExceptionM . ANW.locateFromElm' lo el)
 
 locateFromElm ::
   forall loc es.
@@ -353,7 +402,7 @@ locateFromElm ::
   ElementId ->
   loc ->
   Eff es ElementId
-locateFromElm el = runWithDefaults $ \opts -> retryEitherThrow "locateFromElm" opts (\lo l -> first (CA.fromNoWaitException . CNW.fromLocateException) <$> ANW.locateFromElm' lo el l)
+locateFromElm el = retryEitherThrow "locateFromElm" (\lo -> fromLocExceptionM . ANW.locateFromElm' lo el)
 
 -- | Locate all matching elements, retrying until at least one exists.
 locateAll'' ::
@@ -362,7 +411,7 @@ locateAll'' ::
   Opts ->
   loc ->
   Eff es [ElementId]
-locateAll'' opts = retryEitherThrow "locateAll" opts (\lo l -> first (CA.fromNoWaitException . CNW.fromLocateException) <$> ANW.locateAll' lo l)
+locateAll'' opts = retryEitherThrow'' "locateAll" opts (\lo -> fromLocExceptionM . ANW.locateAll' lo)
 
 locateAll' ::
   forall loc es.
@@ -370,14 +419,14 @@ locateAll' ::
   Timeout ->
   loc ->
   Eff es [ElementId]
-locateAll' t = runWithTimeout t $ \opts -> retryEitherThrow "locateAll" opts (\lo l -> first (CA.fromNoWaitException . CNW.fromLocateException) <$> ANW.locateAll' lo l)
+locateAll' t = retryEitherThrow' "locateAll" t (\lo -> fromLocExceptionM . ANW.locateAll' lo)
 
 locateAll ::
   forall loc es.
   (Locatable loc [ElementId], WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   loc ->
   Eff es [ElementId]
-locateAll = runWithDefaults $ \opts -> retryEitherThrow "locateAll" opts (\lo l -> first (CA.fromNoWaitException . CNW.fromLocateException) <$> ANW.locateAll' lo l)
+locateAll = retryEitherThrow "locateAll" (\lo -> fromLocExceptionM . ANW.locateAll' lo)
 
 -- | Locate all matching elements from another element, retrying until at
 -- least one exists.
@@ -388,7 +437,7 @@ locateAllFromElm'' ::
   ElementId ->
   loc ->
   Eff es [ElementId]
-locateAllFromElm'' opts el = retryEitherThrow "locateAllFromElm" opts (\lo l -> first (CA.fromNoWaitException . CNW.fromLocateException) <$> ANW.locateAllFromElm' lo el l)
+locateAllFromElm'' opts el = retryEitherThrow'' "locateAllFromElm" opts (\lo -> fromLocExceptionM . ANW.locateAllFromElm' lo el)
 
 locateAllFromElm' ::
   forall loc es.
@@ -397,7 +446,7 @@ locateAllFromElm' ::
   ElementId ->
   loc ->
   Eff es [ElementId]
-locateAllFromElm' t el = runWithTimeout t $ \opts -> retryEitherThrow "locateAllFromElm" opts (\lo l -> first (CA.fromNoWaitException . CNW.fromLocateException) <$> ANW.locateAllFromElm' lo el l)
+locateAllFromElm' t el = retryEitherThrow' "locateAllFromElm" t (\lo -> fromLocExceptionM . ANW.locateAllFromElm' lo el)
 
 locateAllFromElm ::
   forall loc es.
@@ -405,7 +454,7 @@ locateAllFromElm ::
   ElementId ->
   loc ->
   Eff es [ElementId]
-locateAllFromElm el = runWithDefaults $ \opts -> retryEitherThrow "locateAllFromElm" opts (\lo l -> first (CA.fromNoWaitException . CNW.fromLocateException) <$> ANW.locateAllFromElm' lo el l)
+locateAllFromElm el = retryEitherThrow "locateAllFromElm" (\lo -> fromLocExceptionM . ANW.locateAllFromElm' lo el)
 
 -- ---------------------------------------------------------------------------
 -- Shadow Root
@@ -417,7 +466,7 @@ shadowRoot'' ::
   Opts ->
   loc ->
   Eff es ShadowRootElementId
-shadowRoot'' opts = retryEitherThrow "shadowRoot" opts ANW.shadowRoot'
+shadowRoot'' opts = retryEitherThrow'' "shadowRoot" opts ANW.shadowRoot'
 
 shadowRoot' ::
   forall loc es.
@@ -425,14 +474,14 @@ shadowRoot' ::
   Timeout ->
   loc ->
   Eff es ShadowRootElementId
-shadowRoot' t = runWithTimeout t $ \opts -> retryEitherThrow "shadowRoot" opts ANW.shadowRoot'
+shadowRoot' t = retryEitherThrow' "shadowRoot" t ANW.shadowRoot'
 
 shadowRoot ::
   forall loc es.
   (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   loc ->
   Eff es ShadowRootElementId
-shadowRoot = runWithDefaults $ \opts -> retryEitherThrow "shadowRoot" opts ANW.shadowRoot'
+shadowRoot = retryEitherThrow "shadowRoot" ANW.shadowRoot'
 
 locateFromShadowElement'' ::
   forall es.
@@ -441,7 +490,7 @@ locateFromShadowElement'' ::
   Locator ->
   Locator ->
   Eff es ElementId
-locateFromShadowElement'' opts shadowLoc = retryEitherThrow "locateFromShadowElement" opts (\lo l -> ANW.locateFromShadowElement' lo shadowLoc l)
+locateFromShadowElement'' opts shadowLoc = retryEitherThrow'' "locateFromShadowElement" opts (\lo -> ANW.locateFromShadowElement' lo shadowLoc)
 
 locateFromShadowElement' ::
   forall es.
@@ -450,7 +499,7 @@ locateFromShadowElement' ::
   Locator ->
   Locator ->
   Eff es ElementId
-locateFromShadowElement' t shadowLoc = runWithTimeout t $ \opts -> retryEitherThrow "locateFromShadowElement" opts (\lo l -> ANW.locateFromShadowElement' lo shadowLoc l)
+locateFromShadowElement' t shadowLoc = retryEitherThrow' "locateFromShadowElement" t (\lo -> ANW.locateFromShadowElement' lo shadowLoc)
 
 locateFromShadowElement ::
   forall es.
@@ -458,7 +507,7 @@ locateFromShadowElement ::
   Locator ->
   Locator ->
   Eff es ElementId
-locateFromShadowElement shadowLoc = runWithDefaults $ \opts -> retryEitherThrow "locateFromShadowElement" opts (\lo l -> ANW.locateFromShadowElement' lo shadowLoc l)
+locateFromShadowElement shadowLoc = retryEitherThrow "locateFromShadowElement" (\lo -> ANW.locateFromShadowElement' lo shadowLoc)
 
 locateAllFromShadowElement'' ::
   forall es.
@@ -467,7 +516,7 @@ locateAllFromShadowElement'' ::
   Locator ->
   Locator ->
   Eff es [ElementId]
-locateAllFromShadowElement'' opts shadowLoc = retryEitherThrow "locateAllFromShadowElement" opts (\lo l -> ANW.locateAllFromShadowElement' lo shadowLoc l)
+locateAllFromShadowElement'' opts shadowLoc = retryEitherThrow'' "locateAllFromShadowElement" opts (\lo -> ANW.locateAllFromShadowElement' lo shadowLoc)
 
 locateAllFromShadowElement' ::
   forall es.
@@ -476,7 +525,7 @@ locateAllFromShadowElement' ::
   Locator ->
   Locator ->
   Eff es [ElementId]
-locateAllFromShadowElement' t shadowLoc = runWithTimeout t $ \opts -> retryEitherThrow "locateAllFromShadowElement" opts (\lo l -> ANW.locateAllFromShadowElement' lo shadowLoc l)
+locateAllFromShadowElement' t shadowLoc = retryEitherThrow' "locateAllFromShadowElement" t (\lo -> ANW.locateAllFromShadowElement' lo shadowLoc)
 
 locateAllFromShadowElement ::
   forall es.
@@ -484,7 +533,7 @@ locateAllFromShadowElement ::
   Locator ->
   Locator ->
   Eff es [ElementId]
-locateAllFromShadowElement shadowLoc = runWithDefaults $ \opts -> retryEitherThrow "locateAllFromShadowElement" opts (\lo l -> ANW.locateAllFromShadowElement' lo shadowLoc l)
+locateAllFromShadowElement shadowLoc = retryEitherThrow "locateAllFromShadowElement" (\lo -> ANW.locateAllFromShadowElement' lo shadowLoc)
 
 -- ---------------------------------------------------------------------------
 -- Element Actions
@@ -498,7 +547,7 @@ click'' ::
   Opts ->
   loc ->
   Eff es ()
-click'' opts = retryThrow "click" opts ANW.click'
+click'' opts = retryThrow'' "click" opts ANW.click'
 
 click' ::
   forall loc es.
@@ -506,14 +555,14 @@ click' ::
   Timeout ->
   loc ->
   Eff es ()
-click' t = runWithTimeout t $ \opts -> retryThrow "click" opts ANW.click'
+click' t = retryThrow' "click" t ANW.click'
 
 click ::
   forall loc es.
   (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   loc ->
   Eff es ()
-click = runWithDefaults $ \opts -> retryThrow "click" opts ANW.click'
+click = retryThrow "click" ANW.click'
 
 -- | Locate an element and clear it, retrying until the action succeeds.
 clear'' ::
@@ -522,7 +571,7 @@ clear'' ::
   Opts ->
   loc ->
   Eff es ()
-clear'' opts = retryThrow "clear" opts ANW.clear'
+clear'' opts = retryThrow'' "clear" opts ANW.clear'
 
 clear' ::
   forall loc es.
@@ -530,14 +579,14 @@ clear' ::
   Timeout ->
   loc ->
   Eff es ()
-clear' t = runWithTimeout t $ \opts -> retryThrow "clear" opts ANW.clear'
+clear' t = retryThrow' "clear" t ANW.clear'
 
 clear ::
   forall loc es.
   (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   loc ->
   Eff es ()
-clear = runWithDefaults $ \opts -> retryThrow "clear" opts ANW.clear'
+clear = retryThrow "clear" ANW.clear'
 
 -- | Locate an element and send keys to it, retrying until the action succeeds.
 sendKeys'' ::
@@ -547,7 +596,7 @@ sendKeys'' ::
   loc ->
   Text ->
   Eff es ()
-sendKeys'' opts loc keys = retryThrow "sendKeys" opts (\lo l -> ANW.sendKeys' lo l keys) loc
+sendKeys'' opts loc keys = retryThrow'' "sendKeys" opts (\lo l -> ANW.sendKeys' lo l keys) loc
 
 sendKeys' ::
   forall loc es.
@@ -556,7 +605,7 @@ sendKeys' ::
   loc ->
   Text ->
   Eff es ()
-sendKeys' t loc keys = runWithTimeout t (\opts -> retryThrow "sendKeys" opts (\lo l -> ANW.sendKeys' lo l keys)) loc
+sendKeys' t loc keys = retryThrow' "sendKeys" t (\lo l -> ANW.sendKeys' lo l keys) loc
 
 sendKeys ::
   forall loc es.
@@ -564,7 +613,7 @@ sendKeys ::
   loc ->
   Text ->
   Eff es ()
-sendKeys loc keys = runWithDefaults (\opts -> retryThrow "sendKeys" opts (\lo l -> ANW.sendKeys' lo l keys)) loc
+sendKeys loc keys = retryThrow "sendKeys" (\lo l -> ANW.sendKeys' lo l keys) loc
 
 -- | Locate an element and take a screenshot of it, retrying until successful.
 screenshot'' ::
@@ -573,7 +622,7 @@ screenshot'' ::
   Opts ->
   loc ->
   Eff es Text
-screenshot'' opts = retryThrow "screenshot" opts ANW.screenshot'
+screenshot'' opts = retryThrow'' "screenshot" opts ANW.screenshot'
 
 screenshot' ::
   forall loc es.
@@ -581,14 +630,14 @@ screenshot' ::
   Timeout ->
   loc ->
   Eff es Text
-screenshot' t = runWithTimeout t $ \opts -> retryThrow "screenshot" opts ANW.screenshot'
+screenshot' t = retryThrow' "screenshot" t ANW.screenshot'
 
 screenshot ::
   forall loc es.
   (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   loc ->
   Eff es Text
-screenshot = runWithDefaults $ \opts -> retryThrow "screenshot" opts ANW.screenshot'
+screenshot = retryThrow "screenshot" ANW.screenshot'
 
 -- | Locate an element and check whether it is selected, retrying until
 -- successful.
@@ -598,7 +647,7 @@ isSelected'' ::
   Opts ->
   loc ->
   Eff es Bool
-isSelected'' opts = retryThrow "isSelected" opts ANW.isSelected'
+isSelected'' opts = retryThrow'' "isSelected" opts ANW.isSelected'
 
 isSelected' ::
   forall loc es.
@@ -606,14 +655,14 @@ isSelected' ::
   Timeout ->
   loc ->
   Eff es Bool
-isSelected' t = runWithTimeout t $ \opts -> retryThrow "isSelected" opts ANW.isSelected'
+isSelected' t = retryThrow' "isSelected" t ANW.isSelected'
 
 isSelected ::
   forall loc es.
   (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   loc ->
   Eff es Bool
-isSelected = runWithDefaults $ \opts -> retryThrow "isSelected" opts ANW.isSelected'
+isSelected = retryThrow "isSelected" ANW.isSelected'
 
 -- | Locate an element and get one of its attributes, retrying until
 -- successful.
@@ -624,7 +673,7 @@ getAttribute'' ::
   loc ->
   Text ->
   Eff es (Maybe Text)
-getAttribute'' opts loc name = retryThrow "getAttribute" opts (\lo l -> ANW.getAttribute' lo l name) loc
+getAttribute'' opts loc name = retryThrow'' "getAttribute" opts (\lo l -> ANW.getAttribute' lo l name) loc
 
 getAttribute' ::
   forall loc es.
@@ -633,7 +682,7 @@ getAttribute' ::
   loc ->
   Text ->
   Eff es (Maybe Text)
-getAttribute' t loc name = runWithTimeout t (\opts -> retryThrow "getAttribute" opts (\lo l -> ANW.getAttribute' lo l name)) loc
+getAttribute' t loc name = retryThrow' "getAttribute" t (\lo l -> ANW.getAttribute' lo l name) loc
 
 getAttribute ::
   forall loc es.
@@ -641,7 +690,7 @@ getAttribute ::
   loc ->
   Text ->
   Eff es (Maybe Text)
-getAttribute loc name = runWithDefaults (\opts -> retryThrow "getAttribute" opts (\lo l -> ANW.getAttribute' lo l name)) loc
+getAttribute loc name = retryThrow "getAttribute" (\lo l -> ANW.getAttribute' lo l name) loc
 
 -- | Locate an element and get one of its properties, retrying until
 -- successful.
@@ -652,7 +701,7 @@ getProperty'' ::
   loc ->
   Text ->
   Eff es (Maybe Value)
-getProperty'' opts loc name = retryThrow "getProperty" opts (\lo l -> ANW.getProperty' lo l name) loc
+getProperty'' opts loc name = retryThrow'' "getProperty" opts (\lo l -> ANW.getProperty' lo l name) loc
 
 getProperty' ::
   forall loc es.
@@ -661,7 +710,7 @@ getProperty' ::
   loc ->
   Text ->
   Eff es (Maybe Value)
-getProperty' t loc name = runWithTimeout t (\opts -> retryThrow "getProperty" opts (\lo l -> ANW.getProperty' lo l name)) loc
+getProperty' t loc name = retryThrow' "getProperty" t (\lo l -> ANW.getProperty' lo l name) loc
 
 getProperty ::
   forall loc es.
@@ -669,7 +718,7 @@ getProperty ::
   loc ->
   Text ->
   Eff es (Maybe Value)
-getProperty loc name = runWithDefaults (\opts -> retryThrow "getProperty" opts (\lo l -> ANW.getProperty' lo l name)) loc
+getProperty loc name = retryThrow "getProperty" (\lo l -> ANW.getProperty' lo l name) loc
 
 -- | Locate an element and get one of its CSS values, retrying until
 -- successful.
@@ -680,7 +729,7 @@ getCssValue'' ::
   loc ->
   Text ->
   Eff es Text
-getCssValue'' opts loc prop = retryThrow "getCssValue" opts (\lo l -> ANW.getCssValue' lo l prop) loc
+getCssValue'' opts loc prop = retryThrow'' "getCssValue" opts (\lo l -> ANW.getCssValue' lo l prop) loc
 
 getCssValue' ::
   forall loc es.
@@ -689,7 +738,7 @@ getCssValue' ::
   loc ->
   Text ->
   Eff es Text
-getCssValue' t loc prop = runWithTimeout t (\opts -> retryThrow "getCssValue" opts (\lo l -> ANW.getCssValue' lo l prop)) loc
+getCssValue' t loc prop = retryThrow' "getCssValue" t (\lo l -> ANW.getCssValue' lo l prop) loc
 
 getCssValue ::
   forall loc es.
@@ -697,7 +746,7 @@ getCssValue ::
   loc ->
   Text ->
   Eff es Text
-getCssValue loc prop = runWithDefaults (\opts -> retryThrow "getCssValue" opts (\lo l -> ANW.getCssValue' lo l prop)) loc
+getCssValue loc prop = retryThrow "getCssValue" (\lo l -> ANW.getCssValue' lo l prop) loc
 
 -- | Locate an element and get its shadow root, retrying until successful.
 getShadowRoot'' ::
@@ -706,7 +755,7 @@ getShadowRoot'' ::
   Opts ->
   loc ->
   Eff es ShadowRootElementId
-getShadowRoot'' opts = retryThrow "getShadowRoot" opts ANW.getShadowRoot'
+getShadowRoot'' opts = retryThrow'' "getShadowRoot" opts ANW.getShadowRoot'
 
 getShadowRoot' ::
   forall loc es.
@@ -714,14 +763,14 @@ getShadowRoot' ::
   Timeout ->
   loc ->
   Eff es ShadowRootElementId
-getShadowRoot' t = runWithTimeout t $ \opts -> retryThrow "getShadowRoot" opts ANW.getShadowRoot'
+getShadowRoot' t = retryThrow' "getShadowRoot" t ANW.getShadowRoot'
 
 getShadowRoot ::
   forall loc es.
   (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   loc ->
   Eff es ShadowRootElementId
-getShadowRoot = runWithDefaults $ \opts -> retryThrow "getShadowRoot" opts ANW.getShadowRoot'
+getShadowRoot = retryThrow "getShadowRoot" ANW.getShadowRoot'
 
 -- | Locate an element and get its text, retrying until successful.
 getText'' ::
@@ -730,7 +779,7 @@ getText'' ::
   Opts ->
   loc ->
   Eff es Text
-getText'' opts = retryThrow "getText" opts ANW.getText'
+getText'' opts = retryThrow'' "getText" opts ANW.getText'
 
 getText' ::
   forall loc es.
@@ -738,14 +787,14 @@ getText' ::
   Timeout ->
   loc ->
   Eff es Text
-getText' t = runWithTimeout t $ \opts -> retryThrow "getText" opts ANW.getText'
+getText' t = retryThrow' "getText" t ANW.getText'
 
 getText ::
   forall loc es.
   (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   loc ->
   Eff es Text
-getText = runWithDefaults $ \opts -> retryThrow "getText" opts ANW.getText'
+getText = retryThrow "getText" ANW.getText'
 
 -- | Locate an element and get its tag name, retrying until successful.
 getTagName'' ::
@@ -754,7 +803,7 @@ getTagName'' ::
   Opts ->
   loc ->
   Eff es Text
-getTagName'' opts = retryThrow "getTagName" opts ANW.getTagName'
+getTagName'' opts = retryThrow'' "getTagName" opts ANW.getTagName'
 
 getTagName' ::
   forall loc es.
@@ -762,14 +811,14 @@ getTagName' ::
   Timeout ->
   loc ->
   Eff es Text
-getTagName' t = runWithTimeout t $ \opts -> retryThrow "getTagName" opts ANW.getTagName'
+getTagName' t = retryThrow' "getTagName" t ANW.getTagName'
 
 getTagName ::
   forall loc es.
   (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   loc ->
   Eff es Text
-getTagName = runWithDefaults $ \opts -> retryThrow "getTagName" opts ANW.getTagName'
+getTagName = retryThrow "getTagName" ANW.getTagName'
 
 -- | Locate an element and get its bounding rectangle, retrying until
 -- successful.
@@ -779,7 +828,7 @@ getRect'' ::
   Opts ->
   loc ->
   Eff es WindowRect
-getRect'' opts = retryThrow "getRect" opts ANW.getRect'
+getRect'' opts = retryThrow'' "getRect" opts ANW.getRect'
 
 getRect' ::
   forall loc es.
@@ -787,14 +836,14 @@ getRect' ::
   Timeout ->
   loc ->
   Eff es WindowRect
-getRect' t = runWithTimeout t $ \opts -> retryThrow "getRect" opts ANW.getRect'
+getRect' t = retryThrow' "getRect" t ANW.getRect'
 
 getRect ::
   forall loc es.
   (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   loc ->
   Eff es WindowRect
-getRect = runWithDefaults $ \opts -> retryThrow "getRect" opts ANW.getRect'
+getRect = retryThrow "getRect" ANW.getRect'
 
 -- | Locate an element and check whether it is enabled, retrying until
 -- successful.
@@ -804,7 +853,7 @@ isEnabled'' ::
   Opts ->
   loc ->
   Eff es Bool
-isEnabled'' opts = retryThrow "isEnabled" opts ANW.isEnabled'
+isEnabled'' opts = retryThrow'' "isEnabled" opts ANW.isEnabled'
 
 isEnabled' ::
   forall loc es.
@@ -812,14 +861,14 @@ isEnabled' ::
   Timeout ->
   loc ->
   Eff es Bool
-isEnabled' t = runWithTimeout t $ \opts -> retryThrow "isEnabled" opts ANW.isEnabled'
+isEnabled' t = retryThrow' "isEnabled" t ANW.isEnabled'
 
 isEnabled ::
   forall loc es.
   (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   loc ->
   Eff es Bool
-isEnabled = runWithDefaults $ \opts -> retryThrow "isEnabled" opts ANW.isEnabled'
+isEnabled = retryThrow "isEnabled" ANW.isEnabled'
 
 -- | Locate an element and get its computed role, retrying until successful.
 getComputedRole'' ::
@@ -828,7 +877,7 @@ getComputedRole'' ::
   Opts ->
   loc ->
   Eff es Text
-getComputedRole'' opts = retryThrow "getComputedRole" opts ANW.getComputedRole'
+getComputedRole'' opts = retryThrow'' "getComputedRole" opts ANW.getComputedRole'
 
 getComputedRole' ::
   forall loc es.
@@ -836,14 +885,14 @@ getComputedRole' ::
   Timeout ->
   loc ->
   Eff es Text
-getComputedRole' t = runWithTimeout t $ \opts -> retryThrow "getComputedRole" opts ANW.getComputedRole'
+getComputedRole' t = retryThrow' "getComputedRole" t ANW.getComputedRole'
 
 getComputedRole ::
   forall loc es.
   (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   loc ->
   Eff es Text
-getComputedRole = runWithDefaults $ \opts -> retryThrow "getComputedRole" opts ANW.getComputedRole'
+getComputedRole = retryThrow "getComputedRole" ANW.getComputedRole'
 
 -- | Locate an element and get its computed label, retrying until successful.
 getComputedLabel'' ::
@@ -852,7 +901,7 @@ getComputedLabel'' ::
   Opts ->
   loc ->
   Eff es Text
-getComputedLabel'' opts = retryThrow "getComputedLabel" opts ANW.getComputedLabel'
+getComputedLabel'' opts = retryThrow'' "getComputedLabel" opts ANW.getComputedLabel'
 
 getComputedLabel' ::
   forall loc es.
@@ -860,11 +909,11 @@ getComputedLabel' ::
   Timeout ->
   loc ->
   Eff es Text
-getComputedLabel' t = runWithTimeout t $ \opts -> retryThrow "getComputedLabel" opts ANW.getComputedLabel'
+getComputedLabel' t = retryThrow' "getComputedLabel" t ANW.getComputedLabel'
 
 getComputedLabel ::
   forall loc es.
   (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   loc ->
   Eff es Text
-getComputedLabel = runWithDefaults $ \opts -> retryThrow "getComputedLabel" opts ANW.getComputedLabel'
+getComputedLabel = retryThrow "getComputedLabel" ANW.getComputedLabel'
