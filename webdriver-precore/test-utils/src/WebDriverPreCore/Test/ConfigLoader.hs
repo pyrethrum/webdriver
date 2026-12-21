@@ -17,6 +17,7 @@ import Data.Text.IO qualified as T
 
 #ifdef DEBUG_LOCAL_CONFIG
 import WebDriverPreCore.Test.DebugConfig (debugConfig)
+import WebDriverPreCore.Utils.Utils (txt)
 #else
 import Control.Monad (unless)
 import Data.Functor ((<&>))
@@ -108,6 +109,7 @@ loadConfig :: IO Config
 loadConfig = do
 #ifdef DEBUG_LOCAL_CONFIG
   T.putStrLn "Using debug local config" 
+  T.putStrLn $ txt debugConfig
   pure debugConfig
 #else
   userPath' <- userPath

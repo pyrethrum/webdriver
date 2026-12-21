@@ -1,12 +1,8 @@
 module HTTP.Runner
   ( withHttp,
     testUrl,
-    BaseHTTPEffs,
-    HttpTestEff,
     HttpBaseEffs,
     WDSession (..),
-    -- TODO: Clean this up
-    runHttpTest,
     runHttp,
     runWith,
   )
@@ -16,44 +12,50 @@ import Common.SessionInit (WDSession (..), closeWDSession, getWDSession, testUrl
 import Data.Text (Text, unpack)
 import Effectful (Eff, IOE, runEff, (:>))
 import Effectful.Error.Dynamic (Error, runErrorNoCallStack)
-import Test.Tasty (TestTree)
-import Test.Tasty.HUnit (testCase)
+import Effectful.Reader.Static (Reader, runReader)
 import UnliftIO (finally, throwIO)
 
-import WebDriver.Effectful.HTTP.Base.Interpreter (HttpParams (..), runWebDriverHttp)
-import WebDriver.Effectful.Logger
-  ( Logger,
-    runLogger,
-  )
-import WebDriver.Effectful.WaitPrimative (WaitPrimative, runWaitPrimative)
+import WebDriver.Effectful.HTTP.Actions (ActionsOpts, defActionsOpts)
 import WebDriver.Effectful.HTTP.Base.Effect (WebDriver)
+import WebDriver.Effectful.HTTP.Base.Interpreter (HttpParams (..), runWebDriverHttp)
+import WebDriver.Effectful.Logger (Logger, runLogger)
+import WebDriver.Effectful.WaitPrimative (WaitPrimative, runWaitPrimative)
+import WebDriverPreCore.Extended.Common.Action qualified as CA
 
-withHttp :: (forall es. (IOE :> es, Logger :> es, WaitPrimative :> es, WebDriver :> es) => Eff es ()) -> IO ()
+-- | Run an action against a fresh session, providing the full effect stack
+-- required by both the base HTTP actions and the high-level actions in
+-- "WebDriver.Effectful.HTTP.Actions" (which additionally need
+-- 'Error' 'CA.ActionException' and 'Reader' 'ActionsOpts').
+withHttp ::
+  ( forall es.
+    (IOE :> es, Logger :> es, WaitPrimative :> es, WebDriver :> es, Error CA.ActionException :> es, Reader ActionsOpts :> es) =>
+    Eff es ()
+  ) ->
+  IO ()
 withHttp action = do
   sess <- getWDSession False
-  runHttp sess action `finally` closeWDSession sess
+  runHttp action sess `finally` closeWDSession sess
 
--- ---------------------------------------------------------------------------
--- Resources
--- ---------------------------------------------------------------------------
-
--- | Run a 'BaseHTTPAction' with shared session and logger resources.
---
--- Retrieves the 'WDSession' from the Tasty resource getter, then runs the
--- action with 'IOE', 'Pause', 'Logger', and 'WebDriverHttp' in scope.
--- Intended for use inside a 'withResource' group via 'baseLocateTests'.
-runHttpTest :: IO WDSession -> Text -> HttpTestEff () -> TestTree
-runHttpTest sessPrms name action =
-  testCase (unpack name) $
-    sessPrms >>= flip runHttp action
-
--- runWDSessionTest :: WDSession -> Text -> BaseHTTPAction -> TestTree
-runHttp :: forall a. WDSession -> HttpTestEff a -> IO a
-runHttp MkWDSession {loggerEnv, session, endpoint} action =
-  runEff
-    $ runWaitPrimative
-    $ runLogger loggerEnv
-    $ runWebDriverHttp (MkHttpParams {session = session, endpoint = endpoint}) action
+-- | Interpret the full effect stack for the HTTP actions, throwing any
+-- 'CA.ActionException' as an 'IO' exception.
+runHttp ::
+  forall a.
+  ( forall es.
+    (IOE :> es, Logger :> es, WaitPrimative :> es, WebDriver :> es, Error CA.ActionException :> es, Reader ActionsOpts :> es) =>
+    Eff es a
+  ) ->
+  WDSession ->
+  IO a
+runHttp action MkWDSession {loggerEnv, session, endpoint} = do
+  result <-
+    runEff
+      $ runWaitPrimative
+      $ runLogger loggerEnv
+      $ runWebDriverHttp (MkHttpParams {session, endpoint})
+      $ runErrorNoCallStack @CA.ActionException
+      $ runReader defActionsOpts
+      action
+  either throwIO pure result
 
 -- | Run an 'HttpBaseEffs' action against a shared session, throwing any
 -- dynamic 'Error' as an 'IO' exception.
@@ -69,10 +71,6 @@ runWith ses act = do
   case res of
     Left err -> throwIO (userError (unpack err))
     Right a -> pure a
-
-type BaseHTTPEffs a = forall es. (IOE :> es, Logger :> es, WaitPrimative :> es, WebDriver :> es) => Eff es a
-
-type HttpTestEff = Eff '[WebDriver, Logger, WaitPrimative, IOE]
 
 -- | Base effect stack for tests using the shared 'WebDriver' abstraction over
 -- HTTP, with the dynamic 'Error' effect first.

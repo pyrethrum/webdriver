@@ -510,6 +510,7 @@ test-suite test-effectful
     HTTP.LocateCombinatorTest
     HTTP.MatchTypeTest
     HTTP.Runner
+    HTTP.SetForm
     HTTP.SimpleDemo
   hs-source-dirs: effectful/test
   build-depends:

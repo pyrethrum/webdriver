@@ -110,6 +110,9 @@ module WebDriver.Effectful.HTTP.Actions
     getComputedLabel'',
     getComputedLabel',
     getComputedLabel,
+    setValue'',
+    setValue',
+    setValue,
 
     -- * Non-locating operations
     --
@@ -1037,6 +1040,34 @@ getComputedLabel ::
   loc ->
   Eff es Text
 getComputedLabel = retryThrow "getComputedLabel" ANW.getComputedLabel'
+
+-- | Locate an element and set its value via JavaScript, retrying until the
+-- action succeeds or the timeout elapses.
+setValue'' ::
+  forall loc es.
+  (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
+  Opts ->
+  loc ->
+  Text ->
+  Eff es ()
+setValue'' opts loc value = retryThrow'' "setValue" opts (\lo l -> ANW.setValue' lo l value) loc
+
+setValue' ::
+  forall loc es.
+  (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  Timeout ->
+  loc ->
+  Text ->
+  Eff es ()
+setValue' t loc value = retryThrow' "setValue" t (\lo l -> ANW.setValue' lo l value) loc
+
+setValue ::
+  forall loc es.
+  (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+  loc ->
+  Text ->
+  Eff es ()
+setValue loc value = retryThrow "setValue" (\lo l -> ANW.setValue' lo l value) loc
 
 -- ---------------------------------------------------------------------------
 -- Alerts (retrying)

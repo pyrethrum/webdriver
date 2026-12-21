@@ -8,6 +8,8 @@ where
 import Data.Text as T (Text)
 import Dhall (FromDhall, Generic, ToDhall)
 import Data.Word (Word16)
+import Data.Aeson.Types (FromJSON)
+import Data.Aeson (ToJSON)
 
 isFirefox :: DemoBrowser -> Bool
 isFirefox = \case
@@ -21,6 +23,10 @@ instance FromDhall DemoBrowser
 
 instance ToDhall DemoBrowser
 
+instance FromJSON DemoBrowser
+
+instance ToJSON DemoBrowser
+
 data Config = MkConfig
   { browser :: DemoBrowser,
     httpUrl :: Text,
@@ -30,6 +36,10 @@ data Config = MkConfig
     pauseMS :: Word
   }
   deriving (Eq, Generic, Show)
+
+instance FromJSON Config
+
+instance ToJSON Config
 
 instance FromDhall Config
 

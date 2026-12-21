@@ -25,7 +25,7 @@ import Effectful.Dispatch.Dynamic (EffectHandler, interpret)
 import Katip (ColorStrategy, Item (..), Scribe, initLogEnv)
 import Katip qualified as K
 import Katip.Scribes.Handle (colorBySeverity)
-import System.IO (Handle, IOMode (..), hClose, openFile, stdout)
+import System.IO (Handle, IOMode (..), hClose, openFile)
 import WebDriver.Effectful.Logger.Effect (Logger (..), Severity (..))
 
 -- ---------------------------------------------------------------------------
@@ -87,13 +87,13 @@ acquireLogger logFile = do
       -- make scribes
       let mkScribe :: ColorStrategy -> Handle -> IO Scribe
           mkScribe cs hndl = K.mkHandleScribeWithFormatter (localBracketFormat timeZone) cs hndl (K.permitItem K.DebugS) K.V2
-      termScribe <- mkScribe K.ColorIfTerminal stdout
+      -- termScribe <- mkScribe K.ColorIfTerminal stdout
       fileScribe <- mkScribe (K.ColorLog False) fileHandle
 
       -- register scribes
       MkLoggerData (Just fileHandle)
         <$> ( initLogEnv "webdriver" "eval"
-                >>= K.registerScribe "stdout" termScribe K.defaultScribeSettings
+                -- >>= K.registerScribe "stdout" termScribe K.defaultScribeSettings
                 >>= K.registerScribe "file" fileScribe K.defaultScribeSettings
             )
     )

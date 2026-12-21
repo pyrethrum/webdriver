@@ -62,11 +62,16 @@ module WebDriver.Effectful.HTTP.ActionsNoWait
     -- * User Actions / Prompts
     performActions,
     releaseActions,
+
+    -- * Extended Actions
+    setValue',
+    setValue,
   )
 where
 
-import Data.Aeson (Value)
+import Data.Aeson (Value, toJSON)
 import Data.Bifunctor (Bifunctor (..))
+import Data.Functor (void)
 import Data.Text (Text)
 import Effectful (Eff, (:>))
 import Effectful.Error.Dynamic (Error, throwError)
@@ -118,6 +123,7 @@ import WebDriverPreCore.Extended.HTTP.Locate qualified as HL
 import WebDriverPreCore.Extended.Locators (DisplayedCheck (..), elmId)
 import WebDriverPreCore.HTTP.Protocol
   ( ElementId,
+    Script (..),
     ShadowRootElementId,
     WindowRect,
   )
@@ -168,6 +174,15 @@ withLocateOpts f = ask @LocateOpts >>= f
 locAction' :: forall es r loc. (Locatable loc ElementId, Error ActionException :> es, WebDriver :> es, Logger :> es) => LocateOpts -> (ElementId -> Eff es r) -> loc -> Eff es r
 locAction' opts action loc =
   CNW.runLocElmAction' opts elmActions (fmap Right . action) loc >>= throwLeft throwError . first fromNoWaitException
+
+-- | Set an element's @value@ property via JavaScript.
+--
+-- WebDriver has no command to set a property directly, so this assigns the
+-- value in-page by passing the located element reference as a script
+-- argument.
+setElementValue :: (WebDriver :> es) => ElementId -> Text -> Eff es ()
+setElementValue el value =
+  void $ executeScript $ MkScript "arguments[0].value = arguments[1];" [toJSON el, toJSON value]
 
 -- | Locate an element, returning it or the locate error.
 locate' :: forall loc es. (Locatable loc ElementId, WebDriver :> es, Logger :> es) => LocateOpts -> loc -> Eff es (Either LocateException ElementId)
@@ -346,3 +361,11 @@ getComputedLabel' opts = locAction' opts getElementComputedLabel
 -- | Locate an element and get its computed label, signalling any failure via 'Error'.
 getComputedLabel :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> Eff es Text
 getComputedLabel loc = withLocateOpts $ \opts -> getComputedLabel' opts loc
+
+-- | Locate an element and set its value via JavaScript, signalling any failure via 'Error'.
+setValue' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> Text -> Eff es ()
+setValue' opts loc value = locAction' opts (`setElementValue` value) loc
+
+-- | Locate an element and set its value via JavaScript, signalling any failure via 'Error'.
+setValue :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> Text -> Eff es ()
+setValue loc value = withLocateOpts $ \opts -> setValue' opts loc value

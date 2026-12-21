@@ -6,6 +6,7 @@ module WebDriverPreCore.Extended.Common.Locatable
 where
 
 import Data.Text (Text)
+import Data.Text qualified as T
 import WebDriverPreCore.Extended.Common.Locate (LocateException, Locator)
 import WebDriverPreCore.HTTP.Protocol (ElementId, ShadowRootElementId)
 
@@ -14,8 +15,10 @@ class Locatable l r where
 
 -- HTTP element singleton locatable instances (locate)
 instance Locatable Text ElementId where
-  applyLocate :: (Text -> Locator) -> (Locator -> m (Either LocateException ElementId)) -> Text -> m (Either LocateException ElementId)
   applyLocate defaultLoc locateFn = locateFn . defaultLoc
+
+instance Locatable String ElementId where
+  applyLocate defaultLoc locateFn = locateFn . defaultLoc . T.pack
 
 instance Locatable Locator ElementId where
   applyLocate :: (Text -> Locator) -> (Locator -> m (Either LocateException ElementId)) -> Locator -> m (Either LocateException ElementId)
@@ -27,8 +30,10 @@ instance Locatable ElementId ElementId where
 
 -- HTTP element multiple locatable instances
 instance Locatable Text [ElementId] where
-  applyLocate :: (Text -> Locator) -> (Locator -> m (Either LocateException [ElementId])) -> Text -> m (Either LocateException [ElementId])
   applyLocate defaultLoc locateAllFn = locateAllFn . defaultLoc
+
+instance Locatable String [ElementId] where
+  applyLocate defaultLoc locateAllFn = locateAllFn . defaultLoc . T.pack
 
 instance Locatable Locator [ElementId] where
   applyLocate :: (Text -> Locator) -> (Locator -> m (Either LocateException [ElementId])) -> Locator -> m (Either LocateException [ElementId])
