@@ -13,8 +13,10 @@ body {
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1)
 }
 
-h1 {
-  color: #1a365d;
+h1,
+h2,
+h3 {
+  color: #1d4ed8;
   margin-bottom: 20px
 }
 
@@ -22,7 +24,7 @@ label {
   display: block;
   margin-bottom: 8px;
   font-weight: bold;
-  color: #555
+  color: #1d4ed8
 }
 
 textarea {
@@ -269,5 +271,46 @@ input[type="number"] {
   border: 1px solid #ccc;
   border-radius: 4px;
   width: 200px;
+}
+
+/* Form 1 page styles (form1WithIds.html) */
+.form1 .field-group {
+  margin: 16px 0;
+}
+
+.form1 input[type="text"],
+.form1 input[type="email"],
+.form1 input[type="date"],
+.form1 select {
+  width: 100%;
+  padding: 10px;
+  font-size: 1em;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  box-sizing: border-box;
+}
+
+.form1 input[type="radio"],
+.form1 input[type="checkbox"] {
+  margin-right: 6px;
+}
+
+.form1 .field-group label.inline {
+  display: inline;
+  margin-right: 16px;
+  font-weight: normal;
+}
+
+.form1 fieldset {
+  border: 1px solid #ddd;
+  border-radius: 4px;
+  margin: 16px 0;
+  padding: 12px 16px;
+}
+
+.form1 legend {
+  font-weight: bold;
+  color: #1d4ed8;
+  padding: 0 6px;
 }
 

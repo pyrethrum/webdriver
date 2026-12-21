@@ -32,6 +32,7 @@ module WebDriverPreCore.Test.TestData
     shadowDomUrl,
     inputsUrl,
     attributeTestUrl,
+    form1WithIdsUrl,
     megaformaUrl,
     landmarkRolesUrl,
     extendedRolesUrl,
@@ -169,6 +170,9 @@ attributeTestUrl = fileUrl "attributeTest.html"
 
 megaformaUrl :: MonadIO m => m URL
 megaformaUrl = fileUrl "megaforma.html"
+
+form1WithIdsUrl :: MonadIO m => m URL
+form1WithIdsUrl = fileUrl "form1WithIds.html"
 
 landmarkRolesUrl :: MonadIO m => m URL
 landmarkRolesUrl = fileUrl "locator-landmark-roles.html"

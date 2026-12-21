@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <title>Form 1</title>
+  <link rel="stylesheet" href="demo.css">
+</head>
+
+<body>
+  <div class="container form1">
+    <h1>Form 1</h1>
+
+    <div class="field-group">
+      <label for="first-name">First name:</label>
+      <input type="text" id="first-name" name="first-name" placeholder="Enter first name">
+    </div>
+
+    <div class="field-group">
+      <label for="last-name">Last name:</label>
+      <input type="text" id="last-name" name="last-name" placeholder="Enter last name">
+    </div>
+
+    <div class="field-group">
+      <label for="email">Email:</label>
+      <input type="email" id="email" name="email" placeholder="name@example.com">
+    </div>
+
+    <div class="field-group">
+      <label for="comments">Comments:</label>
+      <textarea id="comments" name="comments" placeholder="Type your comments here..."></textarea>
+    </div>
+
+    <div class="field-group">
+      <label for="country">Country:</label>
+      <select id="country" name="country">
+        <option value="">-- Select --</option>
+        <option value="au">Australia</option>
+        <option value="nz">New Zealand</option>
+        <option value="uk">United Kingdom</option>
+        <option value="us">United States</option>
+      </select>
+    </div>
+
+    <div class="field-group">
+      <label for="languages">Languages spoken:</label>
+      <select id="languages" name="languages" multiple size="4">
+        <option value="en">English</option>
+        <option value="fr">French</option>
+        <option value="de">German</option>
+        <option value="es">Spanish</option>
+      </select>
+    </div>
+
+    <fieldset>
+      <legend>Preferred contact method</legend>
+      <label class="inline" for="contact-email">
+        <input type="radio" id="contact-email" name="contact-method" value="email" checked>
+        Email
+      </label>
+      <label class="inline" for="contact-phone">
+        <input type="radio" id="contact-phone" name="contact-method" value="phone">
+        Phone
+      </label>
+      <label class="inline" for="contact-mail">
+        <input type="radio" id="contact-mail" name="contact-method" value="mail">
+        Mail
+      </label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Interests</legend>
+      <label class="inline" for="interest-coding">
+        <input type="checkbox" id="interest-coding" name="interests" value="coding">
+        Coding
+      </label>
+      <label class="inline" for="interest-testing">
+        <input type="checkbox" id="interest-testing" name="interests" value="testing">
+        Testing
+      </label>
+      <label class="inline" for="interest-design">
+        <input type="checkbox" id="interest-design" name="interests" value="design">
+        Design
+      </label>
+      <label class="inline" for="subscribe">
+        <input type="checkbox" id="subscribe" name="subscribe" value="newsletter">
+        Subscribe to newsletter
+      </label>
+    </fieldset>
+
+    <div class="field-group">
+      <label for="start-date">Start date:</label>
+      <input type="date" id="start-date" name="start-date">
+    </div>
+  </div>
+</body>
+
+</html>
