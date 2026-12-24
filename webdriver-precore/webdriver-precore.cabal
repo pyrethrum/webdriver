@@ -393,6 +393,7 @@ library webdriver-precore-extended
       --
       -- TODO: move to other modules
       WebDriverPreCore.Extended.Locators
+      WebDriverPreCore.Extended.LocatorLifters
       WebDriverPreCore.Extended.HTTP.Locate
       WebDriverPreCore.Extended.BiDi.Locate
       WebDriverPreCore.Extended.Common.Locatable

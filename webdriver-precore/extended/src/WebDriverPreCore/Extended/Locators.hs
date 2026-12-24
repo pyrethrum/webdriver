@@ -185,7 +185,7 @@ module WebDriverPreCore.Extended.Locators
     -- * Combinators
     (&&&),
     (|||),
-    (>>>),
+    (>>>)
   )
 where
 
@@ -715,5 +715,3 @@ infixr 2 |||
 (>>>) = Contains
 
 infixr 1 >>>
-
--- convenience
