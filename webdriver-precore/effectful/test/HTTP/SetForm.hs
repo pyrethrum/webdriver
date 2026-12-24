@@ -13,7 +13,7 @@ import WebDriver.Effectful.HTTP.Actions
     maximizeWindow,
     navigateTo,
     sendKeys,
-    setValue,
+    set,
   )
 import WebDriver.Effectful.HTTP.Base.Effect (WebDriver)
 import WebDriver.Effectful.Logger (Logger, log)
@@ -112,14 +112,16 @@ http_set_form_demo_2 = do
   sendKeys "first-name" "Ada"
 
   -- overwrites the value
-  setValue "first-name" "Ada"
+  set "first-name" "Ada"
 
-  setValue "last-name" "Lovelace"
-  setValue "email" "ada.lovelace@example.com"
-  setValue "comments" "Wrote the first algorithm."
+  set "last-name" "Lovelace"
+  set "email" "ada.lovelace@example.com"
+  let whatIDid = "Wrote the first algorithm." :: Text
+  set "comments" whatIDid
 
   log "=== Pick a country (single select) ==="
-  click $ css "#country option[value='au']"
+  click $ css "#country option[value='uk']"
+
 
   log "=== Pick languages (multiple select) ==="
   click $ css "#languages option[value='en']"
@@ -129,8 +131,8 @@ http_set_form_demo_2 = do
   click "contact-phone"
 
   log "=== Choose interests ==="
-  click "interest-coding"
-  click "interest-testing"
+  set "interest-coding" True
+  set "interest-testing" True
 
   log "=== Subscribe to the newsletter ==="
   click "subscribe"
@@ -138,7 +140,7 @@ http_set_form_demo_2 = do
   log "=== Set the start date ==="
   -- Date inputs interpret keystrokes according to the browser locale, so set
   -- the value directly rather than relying on sendKeys to match that format.
-  setValue "start-date" "2026-12-21"
+  set "start-date" "2026-12-21"
 
   sleep $ 10 * seconds
 

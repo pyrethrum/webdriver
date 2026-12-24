@@ -64,14 +64,13 @@ module WebDriver.Effectful.HTTP.ActionsNoWait
     releaseActions,
 
     -- * Extended Actions
-    setValue',
-    setValue,
+    set',
+    set,
   )
 where
 
-import Data.Aeson (Value, toJSON)
+import Data.Aeson (Value)
 import Data.Bifunctor (Bifunctor (..))
-import Data.Functor (void)
 import Data.Text (Text)
 import Effectful (Eff, (:>))
 import Effectful.Error.Dynamic (Error, throwError)
@@ -112,6 +111,8 @@ import WebDriverPreCore.Extended.Common.Locate (Locator)
 import WebDriverPreCore.Extended.Common.Action (ActionException, fromNoWaitException)
 import WebDriverPreCore.Extended.Common.NoWait (fromLocateException)
 import WebDriverPreCore.Extended.Common.NoWait qualified as CNW
+import WebDriverPreCore.Extended.HTTP.Actions (ElementValue)
+import WebDriverPreCore.Extended.HTTP.Actions qualified as Extended
 import WebDriverPreCore.Extended.HTTP.Locate
   ( ExtendedRoleLocateSingleton (..),
     LocateActions (..),
@@ -123,7 +124,6 @@ import WebDriverPreCore.Extended.HTTP.Locate qualified as HL
 import WebDriverPreCore.Extended.Locators (DisplayedCheck (..), elmId)
 import WebDriverPreCore.HTTP.Protocol
   ( ElementId,
-    Script (..),
     ShadowRootElementId,
     WindowRect,
   )
@@ -175,14 +175,9 @@ locAction' :: forall es r loc. (Locatable loc ElementId, Error ActionException :
 locAction' opts action loc =
   CNW.runLocElmAction' opts elmActions (fmap Right . action) loc >>= throwLeft throwError . first fromNoWaitException
 
--- | Set an element's @value@ property via JavaScript.
---
--- WebDriver has no command to set a property directly, so this assigns the
--- value in-page by passing the located element reference as a script
--- argument.
-setElementValue :: (WebDriver :> es) => ElementId -> Text -> Eff es ()
-setElementValue el value =
-  void $ executeScript $ MkScript "arguments[0].value = arguments[1];" [toJSON el, toJSON value]
+-- | Set an element's value via JavaScript.
+setElementValue :: (WebDriver :> es, ElementValue a) => ElementId -> a -> Eff es ()
+setElementValue = Extended.setElementValueWith executeScript
 
 -- | Locate an element, returning it or the locate error.
 locate' :: forall loc es. (Locatable loc ElementId, WebDriver :> es, Logger :> es) => LocateOpts -> loc -> Eff es (Either LocateException ElementId)
@@ -363,9 +358,9 @@ getComputedLabel :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Lo
 getComputedLabel loc = withLocateOpts $ \opts -> getComputedLabel' opts loc
 
 -- | Locate an element and set its value via JavaScript, signalling any failure via 'Error'.
-setValue' :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> Text -> Eff es ()
-setValue' opts loc value = locAction' opts (`setElementValue` value) loc
+set' :: forall es loc a. (Locatable loc ElementId, ElementValue a, WebDriver :> es, Logger :> es, Error ActionException :> es) => LocateOpts -> loc -> a -> Eff es ()
+set' opts loc value = locAction' opts (`setElementValue` value) loc
 
 -- | Locate an element and set its value via JavaScript, signalling any failure via 'Error'.
-setValue :: forall es loc. (Locatable loc ElementId, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> Text -> Eff es ()
-setValue loc value = withLocateOpts $ \opts -> setValue' opts loc value
+set :: forall es loc a. (Locatable loc ElementId, ElementValue a, WebDriver :> es, Logger :> es, Error ActionException :> es, Reader LocateOpts :> es) => loc -> a -> Eff es ()
+set loc value = withLocateOpts $ \opts -> set' opts loc value

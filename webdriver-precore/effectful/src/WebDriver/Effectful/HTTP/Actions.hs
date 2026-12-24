@@ -110,9 +110,9 @@ module WebDriver.Effectful.HTTP.Actions
     getComputedLabel'',
     getComputedLabel',
     getComputedLabel,
-    setValue'',
-    setValue',
-    setValue,
+    set'',
+    set',
+    set,
 
     -- * Non-locating operations
 
@@ -241,6 +241,7 @@ import WebDriverPreCore.Extended.Common.Action qualified as CA
 import WebDriverPreCore.Extended.Common.Locatable (Locatable)
 import WebDriverPreCore.Extended.Common.Locate (LocateException, Locator (..))
 import WebDriverPreCore.Extended.Common.NoWait qualified as CNW
+import WebDriverPreCore.Extended.HTTP.Actions (ElementValue)
 import WebDriverPreCore.Extended.HTTP.Locate
   ( ExtendedRoleLocateSingleton,
     LocateOpts (..),
@@ -1037,31 +1038,31 @@ getComputedLabel = retryThrow "getComputedLabel" ANW.getComputedLabel'
 
 -- | Locate an element and set its value via JavaScript, retrying until the
 -- action succeeds or the timeout elapses.
-setValue'' ::
-  forall loc es.
-  (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
+set'' ::
+  forall loc es a.
+  (Locatable loc ElementId, ElementValue a, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es) =>
   Opts ->
   loc ->
-  Text ->
+  a ->
   Eff es ()
-setValue'' opts loc value = retryThrow'' "setValue" opts (\lo l -> ANW.setValue' lo l value) loc
+set'' opts loc value = retryThrow'' "setValue" opts (\lo l -> ANW.set' lo l value) loc
 
-setValue' ::
-  forall loc es.
-  (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+set' ::
+  forall loc es a.
+  (Locatable loc ElementId, ElementValue a, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   Timeout ->
   loc ->
-  Text ->
+  a ->
   Eff es ()
-setValue' t loc value = retryThrow' "setValue" t (\lo l -> ANW.setValue' lo l value) loc
+set' t loc value = retryThrow' "setValue" t (\lo l -> ANW.set' lo l value) loc
 
-setValue ::
-  forall loc es.
-  (Locatable loc ElementId, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
+set ::
+  forall loc es a.
+  (Locatable loc ElementId, ElementValue a, WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   loc ->
-  Text ->
+  a ->
   Eff es ()
-setValue loc value = retryThrow "setValue" (\lo l -> ANW.setValue' lo l value) loc
+set loc value = retryThrow "set" (\lo l -> ANW.set' lo l value) loc
 
 -- ---------------------------------------------------------------------------
 -- Alerts (retrying)

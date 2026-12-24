@@ -424,6 +424,7 @@ test-suite test-extended
   main-is: Test.hs
   hs-source-dirs: extended/test
   other-modules:
+    Internal.ActionsTest
     Internal.LocatorsTest
     Internal.TextToLocatorTest
   build-depends:
