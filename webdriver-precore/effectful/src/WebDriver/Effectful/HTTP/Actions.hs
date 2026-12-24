@@ -716,7 +716,6 @@ module WebDriver.Effectful.HTTP.Actions
 where
 
 import Control.Exception (toException)
-import Control.Monad ((>=>))
 import Data.Aeson (Value)
 import Data.Bifunctor (first)
 import Data.Text (Text)
