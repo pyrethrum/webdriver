@@ -349,7 +349,7 @@ retryThrow'' desc opts act loc =
     (handleError @CA.ActionException (\_ ex -> throwIO (toException ex)) (act (toLocateOpts opts) loc))
     >>= either (throwError . actionExceptionFromTimeout) pure
 
--- | 'retryThrow''' with a leading 'Timeout' that overrides 'defaultTimeout'.
+-- | 'retryThrow'' with a leading 'Timeout' that overrides 'defaultTimeout'.
 retryThrow' ::
   forall loc es r.
   (Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
@@ -360,7 +360,7 @@ retryThrow' ::
   Eff es r
 retryThrow' desc t act = runWithTimeout t $ \opts -> retryThrow'' desc opts act
 
--- | 'retryThrow''' reading the options from the 'Reader' effect.
+-- | 'retryThrow' reading the options from the 'Reader' effect.
 retryThrow ::
   forall loc es r.
   (Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
@@ -369,6 +369,7 @@ retryThrow ::
   loc ->
   Eff es r
 retryThrow desc act = runWithDefaults $ \opts -> retryThrow'' desc opts act
+
 
 -- | Run an ActionsNoWait action that returns 'Either' 'ActionException' @r@,
 -- retrying until timeout and signaling the final failure through the 'Error'
