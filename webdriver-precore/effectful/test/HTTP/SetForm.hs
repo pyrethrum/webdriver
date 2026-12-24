@@ -67,8 +67,8 @@ http_set_form_demo_1 = do
   click (css "#country option[value='au']")
 
   log "=== Pick languages (multiple select) ==="
-  click (css "#languages option[value='en']")
-  click (css "#languages option[value='fr']")
+  click $ css "#languages option[value='en']"
+  click $ css "#languages option[value='fr']"
 
   log "=== Choose preferred contact method ==="
   click (elmId "contact-phone")
@@ -111,7 +111,7 @@ http_set_form_demo_2 = do
   sendKeys "first-name" "Ada"
   sendKeys "first-name" "Ada"
 
-    -- overwrites the value
+  -- overwrites the value
   setValue "first-name" "Ada"
 
   setValue "last-name" "Lovelace"
@@ -143,7 +143,6 @@ http_set_form_demo_2 = do
   sleep $ 10 * seconds
 
 -- >>> _runSetFormDemo http_set_form_demo_2
--- 2026-12-21T07:00:34.161550Z | Info | Live bytes: 332.29MB Heap size: 2389.70MB
 -- Using debug local config
 -- MkConfig
 --   { browser =
@@ -166,11 +165,9 @@ http_set_form_demo_2 = do
 - post failure scan
 - visual log
 
-
 move js into extended
 setElementValue :: (WebDriver :> es) => ElementId -> Text -> Eff es ()
 setElementValue el value =
   void $ executeScript $ MkScript "arguments[0].value = arguments[1];" [toJSON el, toJSON value]
-
 
 -}
