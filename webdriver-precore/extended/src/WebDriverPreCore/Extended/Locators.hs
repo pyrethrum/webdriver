@@ -199,7 +199,7 @@ import WebDriverPreCore.Extended.Common.Locate
     LocateException (..),
     Locator (..),
     MatchType (..),
-    RoleLocator (..)  
+    RoleLocator (..)
   )
 import Prelude
 
@@ -715,3 +715,5 @@ infixr 2 |||
 (>>>) = Contains
 
 infixr 1 >>>
+
+-- convenience

@@ -371,7 +371,7 @@ retryThrow ::
 retryThrow desc act = runWithDefaults $ \opts -> retryThrow'' desc opts act
 
 -- | Run an ActionsNoWait action that returns 'Either' 'ActionException' @r@,
--- retrying until timeout and signalling the final failure through the 'Error'
+-- retrying until timeout and signaling the final failure through the 'Error'
 -- effect, with explicit 'Opts'.
 retryEitherThrow'' ::
   forall loc es r.
@@ -1308,3 +1308,6 @@ getActiveElement ::
   (WebDriver :> es, Error CA.ActionException :> es, Logger :> es, WP.WaitPrimative :> es, Reader ActionsOpts :> es) =>
   Eff es ElementId
 getActiveElement = retryBase "getActiveElement" BaseA.getActiveElement
+
+
+
