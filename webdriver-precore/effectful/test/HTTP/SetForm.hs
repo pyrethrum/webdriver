@@ -120,7 +120,7 @@ http_set_form_demo_2 = do
   set "comments" whatIDid
 
   log "=== Pick a country (single select) ==="
-  click $ css "#country option[value='uk']"
+  set "country" "uk"
 
 
   log "=== Pick languages (multiple select) ==="
