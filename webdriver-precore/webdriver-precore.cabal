@@ -403,6 +403,7 @@ library webdriver-precore-extended
       -- Universal capabilities for both protocols
       WebDriverPreCore.Extended.Capabilities
       WebDriverPreCore.Extended.Session
+      WebDriverPreCore.Extended.TextToLocator
 
 
   hs-source-dirs: extended/src
@@ -424,6 +425,7 @@ test-suite test-extended
   hs-source-dirs: extended/test
   other-modules:
     Internal.LocatorsTest
+    Internal.TextToLocatorTest
   build-depends:
     tasty-falsify,
     webdriver-precore:webdriver-precore-extended,

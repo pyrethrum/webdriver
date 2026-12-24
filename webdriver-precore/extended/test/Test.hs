@@ -5,6 +5,7 @@ module Main where
 
 import Test.Tasty (TestTree, defaultMain, testGroup)
 import qualified Internal.LocatorsTest as InternalLocatorsTest
+import qualified Internal.TextToLocatorTest as InternalTextToLocatorTest
 
 main :: IO ()
 main = defaultMain tests
@@ -14,7 +15,8 @@ tests =
   testGroup
     "Extended Tests"
     [
-      InternalLocatorsTest.tests
+      InternalLocatorsTest.tests,
+      InternalTextToLocatorTest.tests
     ]
 
 
